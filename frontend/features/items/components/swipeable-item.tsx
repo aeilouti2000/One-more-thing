@@ -1,6 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { PixelRatio, StyleSheet, useWindowDimensions } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -23,8 +24,6 @@ import { useTheme } from "@/providers/ThemeProvider";
 
 /** How far the card must be pulled, as a share of its width, for the action to run. */
 const COMMIT_RATIO = 0.4;
-/** Glass: the space left between the card and the action lane beside it. */
-const GLASS_LANE_GAP = 6;
 const RETURN_MS = 220;
 const FLY_MS = 200;
 /** A flown-off card comes back if its row is still there (the action was cancelled). */
@@ -184,38 +183,159 @@ function actionLabel(
   return t("delete");
 }
 
-function ActionLane({
-  action,
-  label,
-  side,
-  travel,
-  width,
-  armed,
-}: {
+type LaneProps = {
   action: SwipeAction;
   label: string;
   side: "left" | "right";
   travel: SharedValue<number>;
   width: SharedValue<number>;
   armed: SharedValue<number>;
-}) {
+};
+
+/**
+ * Two components, not one with a switch inside: Reanimated never takes back a
+ * style key a view stops receiving, so the theme changing under a mounted lane
+ * would leave the other theme's values on it. A different component remounts.
+ */
+function ActionLane(props: LaneProps) {
   const { glass } = useTheme();
+  return glass ? <GlassLane {...props} /> : <SolidLane {...props} />;
+}
+
+/** The lane lies under the whole card, which hides all but the strip it has left. */
+function SolidLane({ action, label, side, travel, width, armed }: LaneProps) {
   const solid = SWIPE_ACTION_TONE[action].solid;
   const soft = withAlpha(solid, 0.22);
   const sign = side === "left" ? 1 : -1;
 
   const laneStyle = useAnimatedStyle(() => {
     const pulled = (sign * travel.value) / Math.max(width.value, 1);
-    const look = {
+    return {
       opacity: interpolate(pulled, [0, 0.06], [0, 1], Extrapolation.CLAMP),
       backgroundColor: interpolateColor(armed.value, [0, 1], [soft, solid]),
     };
-    if (!glass) return look;
-    // A glass card is see-through, so the lane cannot lie under it: it covers
-    // only the strip the card has moved off, like a pill beside the card.
-    const hidden = width.value - Math.max(0, sign * travel.value - GLASS_LANE_GAP);
-    return side === "left" ? { ...look, right: hidden } : { ...look, left: hidden };
   });
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, borderRadius: CARD_RADIUS },
+        laneContentStyle(side),
+        laneStyle,
+      ]}
+    >
+      <LaneContent action={action} label={label} sign={sign} travel={travel} width={width} armed={armed} />
+    </Animated.View>
+  );
+}
+
+/**
+ * A glass card is see-through, so the lane cannot lie under it. It is drawn as
+ * the part of the row the card has left, cut to the card's rounded edge, which
+ * looks the same as the solid lane: the colour runs up to the card with no gap.
+ *
+ * The cut is the inside of a border: an empty box that starts at the card's
+ * edge, with the card's corners, and a border wide enough to cover the row.
+ * It is shown through a strip that ends where the card's corners end, so none
+ * of that border reaches over the card. Everything moves by transform, so the
+ * lane keeps to the same frame as the card.
+ */
+function GlassLane({ action, label, side, travel, width, armed }: LaneProps) {
+  const { width: windowWidth } = useWindowDimensions();
+  const solid = SWIPE_ACTION_TONE[action].solid;
+  const soft = withAlpha(solid, 0.22);
+  const sign = side === "left" ? 1 : -1;
+  // Wider than the row, and than the card's flight past its edge.
+  const reach = PixelRatio.roundToNearestPixel(Math.ceil(windowWidth * 1.1));
+
+  const rowStyle = useAnimatedStyle(() => {
+    const pulled = (sign * travel.value) / Math.max(width.value, 1);
+    return { opacity: interpolate(pulled, [0, 0.06], [0, 1], Extrapolation.CLAMP) };
+  });
+  const stripStyle = useAnimatedStyle(() => ({ transform: [{ translateX: travel.value }] }));
+  const paintStyle = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(armed.value, [0, 1], [soft, solid]),
+  }));
+  // The icon and label stay at the row's edge and are cut off at the card's:
+  // a window that ends at the card, holding content moved back by as much.
+  const windowStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: travel.value - sign * width.value }],
+  }));
+  const contentStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: sign * width.value - travel.value }],
+  }));
+
+  // From far outside the row to the end of the card's corners, on the side the card leaves.
+  const strip = { width: reach + CARD_RADIUS, ...(side === "left" ? { left: -reach } : { right: -reach }) };
+  const paint = side === "left" ? { left: 0 } : { right: 0 };
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        // Physical sides: the lane follows the finger, not the reading direction.
+        { borderRadius: CARD_RADIUS, overflow: "hidden", direction: "ltr" },
+        rowStyle,
+      ]}
+    >
+      <Animated.View
+        style={[{ position: "absolute", top: 0, bottom: 0, overflow: "hidden" }, strip, stripStyle]}
+      >
+        <Animated.View
+          style={[
+            {
+              position: "absolute",
+              top: -reach,
+              bottom: -reach,
+              // The empty middle is wider than the strip shows, so only its
+              // two corners on the card's side are ever seen.
+              width: reach * 2 + CARD_RADIUS * 4,
+              borderWidth: reach,
+              borderRadius: CARD_RADIUS + reach,
+            },
+            paint,
+            paintStyle,
+          ]}
+        />
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, { overflow: "hidden" }, windowStyle]}>
+        <Animated.View style={[StyleSheet.absoluteFill, laneContentStyle(side), contentStyle]}>
+          <LaneContent action={action} label={label} sign={sign} travel={travel} width={width} armed={armed} />
+        </Animated.View>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+function laneContentStyle(side: "left" | "right") {
+  return {
+    // Physical sides: the lane follows the finger, not the reading direction.
+    direction: "ltr",
+    flexDirection: side === "left" ? "row" : "row-reverse",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 18,
+  } as const;
+}
+
+function LaneContent({
+  action,
+  label,
+  sign,
+  travel,
+  width,
+  armed,
+}: {
+  action: SwipeAction;
+  label: string;
+  sign: number;
+  travel: SharedValue<number>;
+  width: SharedValue<number>;
+  armed: SharedValue<number>;
+}) {
+  const solid = SWIPE_ACTION_TONE[action].solid;
   const iconStyle = useAnimatedStyle(() => {
     const pulled = (sign * travel.value) / Math.max(width.value, 1);
     const grow = interpolate(pulled, [0, COMMIT_RATIO], [0.7, 1], Extrapolation.CLAMP);
@@ -225,28 +345,7 @@ function ActionLane({
   const armedStyle = useAnimatedStyle(() => ({ opacity: armed.value }));
 
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        {
-          position: "absolute",
-          top: 0,
-          bottom: 0,
-          left: 0,
-          right: 0,
-          borderRadius: CARD_RADIUS,
-          // Physical sides: the lane follows the finger, not the reading direction.
-          direction: "ltr",
-          flexDirection: side === "left" ? "row" : "row-reverse",
-          alignItems: "center",
-          gap: 8,
-          paddingHorizontal: 18,
-        },
-        // The icon and label are cut off by the lane's edge while it is narrow.
-        glass ? { overflow: "hidden" } : null,
-        laneStyle,
-      ]}
-    >
+    <>
       <Animated.View style={iconStyle}>
         <Animated.View style={restStyle}>
           <ActionIcon action={action} color={solid} />
@@ -260,7 +359,7 @@ function ActionLane({
           {label}
         </AppText>
       </Animated.View>
-    </Animated.View>
+    </>
   );
 }
 

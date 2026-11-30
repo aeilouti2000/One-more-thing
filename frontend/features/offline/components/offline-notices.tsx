@@ -29,11 +29,12 @@ export function OfflineNotices() {
   return (
     <View
       pointerEvents="none"
-      className="absolute inset-x-0 items-center px-6"
+      className="absolute inset-x-0 items-center px-4"
       style={{ bottom: insets.bottom + tabBar.height + 28 }}
     >
       <Animated.View
         key={notice.id}
+        className="w-full items-center"
         entering={motionOff ? undefined : FadeInDown.duration(220)}
         exiting={motionOff ? undefined : FadeOutDown.duration(180)}
       >
