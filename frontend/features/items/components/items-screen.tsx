@@ -1798,13 +1798,15 @@ export default function ItemsScreen() {
                         borderTopColor: colors.line,
                       }}
                     >
-                      {/* Glass theme: the list in use sits in a lens, like the nav pill. */}
+                      {/* Glass theme: the list in use sits in a lens, like the nav pill.
+                          Square ends, right across the panel up to its border,
+                          which stays in sight on both sides. */}
                       {selected ? (
                         <View
                           pointerEvents="none"
-                          style={{ position: "absolute", top: 5, bottom: 5, left: 8, right: 8 }}
+                          style={{ position: "absolute", top: 0, bottom: 0, left: PANEL_EDGE, right: PANEL_EDGE }}
                         >
-                          <GlassLens radius={18} />
+                          <GlassLens radius={0} />
                         </View>
                       ) : null}
                       <Pressable
@@ -2127,3 +2129,6 @@ function shoppingRowPropsEqual(prev: ShoppingRowProps, next: ShoppingRowProps) {
     prev.onChangeQuantity === next.onChangeQuantity
   );
 }
+
+/** The lists panel's glass border on each side, in dp: the selected row stops inside it. */
+const PANEL_EDGE = 2;

@@ -22,7 +22,7 @@ import { GlassRim } from "@/components/ui/LiquidSurfaces";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { Screen } from "@/components/ui/Screen";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { headerIconFrameStyle, iconSize, withAlpha } from "@/constants/theme";
+import { GLASS_CARD_EDGE_WIDTH, headerIconFrameStyle, iconSize, withAlpha } from "@/constants/theme";
 import { useHousehold } from "@/features/homes/hooks/use-household";
 import {
   createHome,
@@ -54,7 +54,7 @@ export default function HomeScreen({ view = "hub" }: { view?: HomeView } = {}) {
   const { user } = useAuth();
   const { household, homes, isLoading, error, refresh, adoptHome } = useHousehold();
   const { t, isRTL } = useI18n();
-  const { colors, scheme } = useTheme();
+  const { colors, glass, scheme } = useTheme();
   const wide = useWideLayout();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [widePane, setWidePane] = useState<"home" | "add">("home");
@@ -551,7 +551,7 @@ export default function HomeScreen({ view = "hub" }: { view?: HomeView } = {}) {
                   key={home.id}
                   className="overflow-hidden rounded-3xl bg-cove-paper"
                   style={{
-                    borderWidth: 1,
+                    borderWidth: glass ? GLASS_CARD_EDGE_WIDTH : 1,
                     borderColor: current
                       ? withAlpha(colors.accentText, scheme === "dark" ? 0.45 : 0.3)
                       : "transparent",
@@ -840,7 +840,7 @@ function CurrentHomeCard({
   members: HouseholdMember[];
   currentUserId?: string;
 }) {
-  const { colors, scheme } = useTheme();
+  const { colors, glass, scheme } = useTheme();
   const { t } = useI18n();
   const dark = scheme === "dark";
   const ordered = [...members].sort((a, b) =>
@@ -855,7 +855,7 @@ function CurrentHomeCard({
       className="overflow-hidden rounded-3xl px-4 py-4"
       style={{
         backgroundColor: colors.paper,
-        borderWidth: 1,
+        borderWidth: glass ? GLASS_CARD_EDGE_WIDTH : 1,
         borderColor: withAlpha(colors.accentText, dark ? 0.35 : 0.25),
       }}
     >

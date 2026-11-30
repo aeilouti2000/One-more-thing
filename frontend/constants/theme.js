@@ -358,6 +358,8 @@ function glassAccentText(accentHex) {
  */
 /** The light edge of a glass card: the same idea as the nav bar's rim, drawn as a plain border. */
 const GLASS_CARD_EDGE = withAlpha("#FFFFFF", 0.16);
+/** Width of that edge, in dp: half a dp keeps it a fine line on sharp screens. */
+const GLASS_CARD_EDGE_WIDTH = 0.5;
 
 function buildGlassColors(accentHex, frost = DEFAULT_GLASS_FROST) {
   const dark = buildColors("dark", accentHex, DEFAULT_SURFACE_DEPTH);
@@ -514,7 +516,7 @@ function getGlassColors(accentHex = DEFAULT_ACCENT, frost = DEFAULT_GLASS_FROST)
  */
 function cardLift(seeThrough, elevation) {
   return seeThrough
-    ? { elevation: 0, shadowOpacity: 0, borderWidth: 1, borderColor: GLASS_CARD_EDGE }
+    ? { elevation: 0, shadowOpacity: 0, borderWidth: GLASS_CARD_EDGE_WIDTH, borderColor: GLASS_CARD_EDGE }
     : { elevation };
 }
 
@@ -623,7 +625,7 @@ function getCssVars(palette) {
     "--color-cove-deep": palette.deep,
     // Only the glass theme has an edge; elsewhere the width is 0 and nothing changes.
     "--color-cove-edge": palette.edge ?? "transparent",
-    "--cove-edge-width": palette.edge ? 1 : 0,
+    "--cove-edge-width": palette.edge ? GLASS_CARD_EDGE_WIDTH : 0,
   };
 }
 
@@ -653,6 +655,7 @@ module.exports = {
   getGlassColors,
   glassBackdropStyle,
   getCssVars,
+  GLASS_CARD_EDGE_WIDTH,
   normalizeHex,
   normalizeSurfaceDepth,
   normalizeGlassFrost,

@@ -59,6 +59,9 @@ export function glassBackdropStyle(accentHex?: string): {
     colorStops: { color: string; positions: string[] }[];
   }[];
 };
+/** Width of the glass theme's card edge, in dp. */
+export const GLASS_CARD_EDGE_WIDTH: number;
+
 export function getCssVars(palette: ThemeColors): Record<string, string>;
 export function normalizeHex(value: string | null | undefined): string | null;
 export function normalizeSurfaceDepth(
