@@ -20,6 +20,13 @@ export class PushToken {
   @Column({ type: "varchar", default: "en" })
   locale: string;
 
+  /**
+   * The phone's own Firebase token (Android only). "Anything missing?" goes
+   * straight to Firebase with it, so the answer buttons show on a closed app.
+   */
+  @Column({ name: "fcm_token", type: "varchar", nullable: true })
+  fcmToken: string | null;
+
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt: Date;
 

@@ -87,6 +87,15 @@ class EnvironmentVariables {
   EXPO_ACCESS_TOKEN = "";
 
   /**
+   * Optional: the Firebase service-account key (raw JSON or base64), same
+   * project as the app's google-services.json. With it, "Anything missing?"
+   * reaches Android phones straight through Firebase, with answer buttons.
+   */
+  @IsOptional()
+  @IsString()
+  FCM_SERVICE_ACCOUNT = "";
+
+  /**
    * Where photos are kept:
    * - "db": inside Postgres, as before (the default until object storage is set up)
    * - "fs": a folder on this machine (development and tests)
