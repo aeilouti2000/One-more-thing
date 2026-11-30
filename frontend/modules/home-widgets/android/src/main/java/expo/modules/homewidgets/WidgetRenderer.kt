@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.content.res.Configuration
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
@@ -61,20 +62,27 @@ internal object WidgetRenderer {
   private fun build(context: Context, kind: WidgetKind, widgetId: Int, snapshot: Snapshot?): RemoteViews {
     val painter = Painter(context, snapshot)
     if (snapshot == null || !snapshot.ready) {
-      return message(context, painter, snapshot, snapshot?.messageTitle.orEmpty(), snapshot?.messageBody.orEmpty(), "")
+      return message(context, painter, snapshot, widgetId, snapshot?.messageTitle.orEmpty(), snapshot?.messageBody.orEmpty(), "")
     }
     return when (kind) {
       WidgetKind.LIST -> collection(context, painter, snapshot, kind, widgetId, snapshot.list, R.layout.hw_rows)
       WidgetKind.PULSE -> collection(context, painter, snapshot, kind, widgetId, snapshot.pulse, R.layout.hw_rows)
       WidgetKind.PINS -> collection(context, painter, snapshot, kind, widgetId, snapshot.pins, R.layout.hw_grid)
-      WidgetKind.BUDGET -> budget(context, painter, snapshot)
+      WidgetKind.BUDGET -> budget(context, painter, snapshot, widgetId)
     }
   }
 
-  private fun base(context: Context, painter: Painter, snapshot: Snapshot?, layout: Int): RemoteViews {
+  private fun base(context: Context, painter: Painter, snapshot: Snapshot?, widgetId: Int, layout: Int): RemoteViews {
     val views = RemoteViews(context.packageName, layout)
     painter.fill(views, R.id.hw_bg, painter.bgAlpha) { it.bg }
     views.setViewVisibility(R.id.hw_edge, if (painter.isGlass) View.VISIBLE else View.GONE)
+    if (painter.isGlass) {
+      // The shining rim is drawn for this widget's size, so its corners stay round.
+      // Size unknown (some launchers): the layout's plain outline stays.
+      sizeDp(context, widgetId)?.let { (width, height) ->
+        views.setImageViewBitmap(R.id.hw_edge, drawGlassRim(context, width, height))
+      }
+    }
     if (snapshot != null) {
       // The app's own language decides the direction, not the phone's.
       views.setInt(
@@ -90,11 +98,12 @@ internal object WidgetRenderer {
     context: Context,
     painter: Painter,
     snapshot: Snapshot?,
+    widgetId: Int,
     title: String,
     body: String,
     route: String,
   ): RemoteViews {
-    val views = base(context, painter, snapshot, R.layout.hw_message)
+    val views = base(context, painter, snapshot, widgetId, R.layout.hw_message)
     // With nothing from the app yet, the layout's own built-in text stays.
     if (title.isNotEmpty()) views.setTextViewText(R.id.hw_title, title)
     if (title.isNotEmpty() || body.isNotEmpty()) views.setTextViewText(R.id.hw_subtitle, body)
@@ -113,7 +122,7 @@ internal object WidgetRenderer {
     section: Section<*>,
     layout: Int,
   ): RemoteViews {
-    val views = base(context, painter, snapshot, layout)
+    val views = base(context, painter, snapshot, widgetId, layout)
     views.setTextViewText(R.id.hw_title, section.title)
     views.setTextViewText(R.id.hw_subtitle, section.subtitle)
     views.setTextViewText(R.id.hw_empty_title, section.emptyTitle)
@@ -151,12 +160,12 @@ internal object WidgetRenderer {
     return views
   }
 
-  private fun budget(context: Context, painter: Painter, snapshot: Snapshot): RemoteViews {
+  private fun budget(context: Context, painter: Painter, snapshot: Snapshot, widgetId: Int): RemoteViews {
     val data = snapshot.budget
     if (!data.showRing) {
-      return message(context, painter, snapshot, data.title, data.body, WidgetKind.BUDGET.route)
+      return message(context, painter, snapshot, widgetId, data.title, data.body, WidgetKind.BUDGET.route)
     }
-    val views = base(context, painter, snapshot, R.layout.hw_budget)
+    val views = base(context, painter, snapshot, widgetId, R.layout.hw_budget)
     val tone: (Palette) -> Int = when (data.tone) {
       "danger" -> { palette -> palette.danger }
       "warn" -> { palette -> palette.warn }
@@ -177,6 +186,23 @@ internal object WidgetRenderer {
     painter.text(views, R.id.hw_line2) { it.muted }
     views.setOnClickPendingIntent(R.id.hw_root, openApp(context, WidgetKind.BUDGET.route))
     return views
+  }
+
+  /**
+   * The widget's size on screen in dp, or null if the home screen has not said.
+   * Android's convention: upright, the width is the smallest and the height the
+   * largest it may get; sideways, the other way round.
+   */
+  private fun sizeDp(context: Context, widgetId: Int): Pair<Int, Int>? {
+    val options = AppWidgetManager.getInstance(context)?.getAppWidgetOptions(widgetId) ?: return null
+    val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val width = options.getInt(
+      if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+    )
+    val height = options.getInt(
+      if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+    )
+    return if (width > 0 && height > 0) width to height else null
   }
 
   /** Opens the app on one of its pages, through the app's own link scheme. */
