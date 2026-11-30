@@ -1,10 +1,10 @@
 import { useSyncStatus } from "@/features/offline/sync-status";
-import { useOnline } from "@/features/offline/network";
+import { isOnline, useOnline } from "@/features/offline/network";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { ActivityIndicator, FlatList, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { AppText } from "@/components/ui/AppText";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -54,7 +54,6 @@ import { formatMoney, summarizeSpend } from "@/features/items/utils/currency";
 import { collectAllPages, monthOptions, stepMonth } from "@/features/items/utils/history";
 import { localPurchases, localStats, localTripItems, localTrips } from "@/features/items/utils/history-local";
 import { canUndoBought } from "@/features/items/utils/share-list";
-import { isOnline } from "@/features/offline/network";
 import { readCachedHistoryLists, readCachedLists } from "@/features/offline/saved";
 import { useWideLayout } from "@/hooks/use-wide-layout";
 import { formatAppError } from "@/lib/errors";
@@ -65,6 +64,8 @@ import { useTheme } from "@/providers/ThemeProvider";
 
 /** Typing waits this long before the server is asked (spec 5.2). */
 const SEARCH_WAIT_MS = 300;
+/** How long after History opens the hidden Invoices page is built. */
+const WARM_AFTER_MS = 600;
 
 type PageModel = {
   key: string;
@@ -93,6 +94,11 @@ export default function HistoryScreen() {
   const [focused, setFocused] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [mode, setMode] = useState<HistoryMode>("list");
+  /**
+   * The Invoices page is built (hidden) a moment after History opens, so the
+   * first switch to it is as quick as every later one.
+   */
+  const [warm, setWarm] = useState(false);
   const [month, setMonth] = useState(currentMonth);
   const [category, setCategory] = useState<string | null>(null);
   const [listId, setListId] = useState<string>("all");
@@ -121,7 +127,7 @@ export default function HistoryScreen() {
   const [listAnchor, setListAnchor] = useState<Anchor | null>(null);
   const [csvBusy, setCsvBusy] = useState(false);
   const listChipRef = useRef<ViewHandle>(null);
-  const listRef = useRef<FlatList<{ key: string }>>(null);
+  const listRefs = useRef<Partial<Record<HistoryMode, FlatList<{ key: string }> | null>>>({});
   const slideRef = useRef<((direction: "next" | "previous") => boolean) | null>(null);
   const { exportItems, isExporting } = useExportPurchases();
   useLoadIcons();
@@ -135,6 +141,12 @@ export default function HistoryScreen() {
     }, []),
   );
   useHistoryFreshness(homeId, focused);
+  useEffect(() => {
+    if (!focused || warm) return;
+    // After the shown page has been drawn, not in the same frame.
+    const wait = setTimeout(() => setWarm(true), WARM_AFTER_MS);
+    return () => clearTimeout(wait);
+  }, [focused, warm]);
 
   // Another home: start again from its current month.
   const [seenHome, setSeenHome] = useState<string | null>(homeId);
@@ -188,7 +200,7 @@ export default function HistoryScreen() {
     category,
     q: searching ? query : "",
   });
-  const serverTrips = useHistoryTrips(homeId, month, filterListId, costsEnabled && mode === "invoice");
+  const serverTrips = useHistoryTrips(homeId, month, filterListId, costsEnabled && (mode === "invoice" || warm));
   const serverTrip = useHistoryTrip(homeId, openTripId);
 
   // This month and last month are on the phone anyway (the saved items): offline,
@@ -277,7 +289,8 @@ export default function HistoryScreen() {
     setCategory(null);
     setOpenTripId(null);
     void Haptics.selectionAsync();
-    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    // Both pages show the new month, the hidden one too.
+    for (const list of Object.values(listRefs.current)) list?.scrollToOffset({ offset: 0, animated: false });
   }
 
   function toggleSearch() {
@@ -595,9 +608,6 @@ export default function HistoryScreen() {
     },
   });
 
-  const page: PageModel = mode === "invoice" ? invoicesPage : purchasesPage;
-  const renderRow = page.renderRow as (row: { key: string }) => ReactElement | null;
-
   const canSwipeMode = (direction: "next" | "previous") => {
     if (!costsEnabled || searching) return false;
     const toInvoice = direction === "next" ? !isRTL : isRTL;
@@ -653,6 +663,67 @@ export default function HistoryScreen() {
     />
   );
 
+  /**
+   * One page's list. Both pages stay built: the one not shown waits, see-through
+   * and untouchable, under the shown one, so the switch only swaps which one is
+   * seen instead of building a whole page while the screen is empty.
+   */
+  const pageList = (pageModel: PageModel, id: HistoryMode) => {
+    const shown = mode === id;
+    const renderPageRow = pageModel.renderRow as (row: { key: string }) => ReactElement | null;
+    return (
+      <View
+        key={id}
+        style={[StyleSheet.absoluteFill, shown ? null : { opacity: 0 }]}
+        pointerEvents={shown ? "auto" : "none"}
+        importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
+        accessibilityElementsHidden={!shown}
+      >
+        <FlatList
+          ref={(list) => {
+            listRefs.current[id] = list;
+          }}
+          data={pageModel.rows}
+          keyExtractor={(row) => row.key}
+          renderItem={({ item, index }) => (
+            <SlideRow rowKey={`${pageModel.key}:${item.key}`} index={index}>
+              {renderPageRow(item)}
+            </SlideRow>
+          )}
+          ListHeaderComponent={
+            <View>
+              <PinnedHeaderSlot>{band}</PinnedHeaderSlot>
+              <SlideRow rowKey="header" index={0} still>
+                {shown ? <ToastMessage message={message} onDismiss={() => setMessage(null)} /> : null}
+                {shown ? <ToastMessage message={notice} tone="success" onDismiss={() => setNotice(null)} /> : null}
+                {pageModel.header}
+              </SlideRow>
+            </View>
+          }
+          onEndReached={shown ? pageModel.onEndReached : undefined}
+          onEndReachedThreshold={0.6}
+          contentContainerStyle={{
+            paddingHorizontal: spacing.screen,
+            paddingTop: spacing.sm,
+            paddingBottom: 128,
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          removeClippedSubviews={false}
+          refreshControl={
+            <PageRefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => void onRefresh()}
+              tintColor={colors.accentText}
+              colors={[colors.accentText]}
+              progressBackgroundColor={scheme === "dark" ? colors.deep : colors.white}
+            />
+          }
+        />
+      </View>
+    );
+  };
+
   const listScreen = (
     <Screen
       tabBarInset
@@ -662,45 +733,10 @@ export default function HistoryScreen() {
       slideRef={slideRef}
       pinnedHeader={band}
     >
-      <FlatList
-        ref={listRef}
-        data={page.rows}
-        keyExtractor={(row) => row.key}
-        renderItem={({ item, index }) => (
-          <SlideRow rowKey={`${page.key}:${item.key}`} index={index}>
-            {renderRow(item)}
-          </SlideRow>
-        )}
-        ListHeaderComponent={
-          <View>
-            <PinnedHeaderSlot>{band}</PinnedHeaderSlot>
-            <SlideRow rowKey="header" index={0} still>
-              <ToastMessage message={message} onDismiss={() => setMessage(null)} />
-              <ToastMessage message={notice} tone="success" onDismiss={() => setNotice(null)} />
-              {page.header}
-            </SlideRow>
-          </View>
-        }
-        onEndReached={page.onEndReached}
-        onEndReachedThreshold={0.6}
-        contentContainerStyle={{
-          paddingHorizontal: spacing.screen,
-          paddingTop: spacing.sm,
-          paddingBottom: 128,
-        }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        removeClippedSubviews={false}
-        refreshControl={
-          <PageRefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => void onRefresh()}
-            tintColor={colors.accentText}
-            colors={[colors.accentText]}
-            progressBackgroundColor={scheme === "dark" ? colors.deep : colors.white}
-          />
-        }
-      />
+      <View style={{ flex: 1 }}>
+        {pageList(purchasesPage, "list")}
+        {costsEnabled && (mode === "invoice" || warm) ? pageList(invoicesPage, "invoice") : null}
+      </View>
 
       {wide ? null : (
         <ItemDetailCard

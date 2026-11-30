@@ -154,7 +154,7 @@ export function SettingsCardIcon({
       className="h-11 w-11 items-center justify-center rounded-2xl"
       style={{ backgroundColor: colors.mist }}
     >
-      <GlassRim radius={16} />
+      <GlassRim radius={16} thin />
       {communityIcon ? (
         <MaterialCommunityIcons name={communityIcon} size={22} color={colors.accentText} />
       ) : (

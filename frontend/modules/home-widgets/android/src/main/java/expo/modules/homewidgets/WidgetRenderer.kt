@@ -6,7 +6,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.content.res.Configuration
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
@@ -76,13 +75,6 @@ internal object WidgetRenderer {
     val views = RemoteViews(context.packageName, layout)
     painter.fill(views, R.id.hw_bg, painter.bgAlpha) { it.bg }
     views.setViewVisibility(R.id.hw_edge, if (painter.isGlass) View.VISIBLE else View.GONE)
-    if (painter.isGlass) {
-      // The shining rim is drawn for this widget's size, so its corners stay round.
-      // Size unknown (some launchers): the layout's plain outline stays.
-      sizeDp(context, widgetId)?.let { (width, height) ->
-        views.setImageViewBitmap(R.id.hw_edge, drawGlassRim(context, width, height))
-      }
-    }
     if (snapshot != null) {
       // The app's own language decides the direction, not the phone's.
       views.setInt(
@@ -186,23 +178,6 @@ internal object WidgetRenderer {
     painter.text(views, R.id.hw_line2) { it.muted }
     views.setOnClickPendingIntent(R.id.hw_root, openApp(context, WidgetKind.BUDGET.route))
     return views
-  }
-
-  /**
-   * The widget's size on screen in dp, or null if the home screen has not said.
-   * Android's convention: upright, the width is the smallest and the height the
-   * largest it may get; sideways, the other way round.
-   */
-  private fun sizeDp(context: Context, widgetId: Int): Pair<Int, Int>? {
-    val options = AppWidgetManager.getInstance(context)?.getAppWidgetOptions(widgetId) ?: return null
-    val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val width = options.getInt(
-      if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
-    )
-    val height = options.getInt(
-      if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
-    )
-    return if (width > 0 && height > 0) width to height else null
   }
 
   /** Opens the app on one of its pages, through the app's own link scheme. */
