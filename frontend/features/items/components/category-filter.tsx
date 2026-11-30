@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Dimensions, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { DialogGlass, FrostedFill } from "@/components/ui/BlurBackdrop";
-import { GlassLens } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { HomeIcon } from "@/components/ui/HomeIcon";
 import { singleLineInput } from "@/constants/font";
@@ -45,6 +45,7 @@ export function CategoryFilter({
 }: CategoryFilterProps) {
   const { t, isRTL } = useI18n();
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const motionOff = useMotionOff();
   const { categories, addCategory, removeCategory } = useCategories();
   const triggerRef = useRef<ViewHandle>(null);
@@ -144,8 +145,11 @@ export function CategoryFilter({
               accessibilityLabel={t("all")}
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full active:opacity-80"
-              style={{ backgroundColor: scheme === "dark" ? colors.paper : colors.mist }}
+              style={{
+                backgroundColor: lens ? "transparent" : scheme === "dark" ? colors.paper : colors.mist,
+              }}
             >
+              <GlassLens />
               <Ionicons name="close" size={18} color={colors.muted} />
             </Pressable>
           ) : (
@@ -168,11 +172,14 @@ export function CategoryFilter({
             style={{
               backgroundColor: filtered
                 ? colors.accent
-                : scheme === "dark"
-                  ? colors.soft
-                  : colors.mist,
+                : lens
+                  ? "transparent"
+                  : scheme === "dark"
+                    ? colors.soft
+                    : colors.mist,
             }}
           >
+            {filtered ? null : <GlassLens radius={14} />}
             <Ionicons
               name="chevron-down"
               size={20}
@@ -289,14 +296,15 @@ export function CategoryFilter({
                     accessibilityLabel={t("addCategory")}
                     className="h-10 w-10 items-center justify-center rounded-xl"
                     style={{
-                      backgroundColor: canAdd ? colors.accent : colors.mist,
+                      backgroundColor: lens ? "transparent" : canAdd ? colors.accent : colors.mist,
                       opacity: canAdd ? 1 : 0.55,
                     }}
                   >
+                    <GlassLens radius={12} tone={canAdd ? "accent" : "clear"} />
                     <Ionicons
                       name="add"
                       size={22}
-                      color={canAdd ? colors.onAccent : colors.muted}
+                      color={canAdd ? (lens ? colors.ink : colors.onAccent) : colors.muted}
                     />
                   </Pressable>
                 </View>

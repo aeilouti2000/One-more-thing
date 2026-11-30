@@ -1,6 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Platform, Pressable, View } from "react-native";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { SheetField } from "@/components/ui/SheetField";
 import {
@@ -31,6 +32,7 @@ export function InviteCodeField({
 }) {
   const { t } = useI18n();
   const { colors } = useTheme();
+  const lens = useGlassThemeLiquid();
   const complete = isInviteComplete(value);
 
   async function paste() {
@@ -70,8 +72,9 @@ export function InviteCodeField({
               accessibilityRole="button"
               accessibilityLabel={t("pasteCode")}
               className="ms-2 rounded-full px-3 py-1.5 active:opacity-70"
-              style={{ backgroundColor: colors.mist }}
+              style={{ backgroundColor: lens ? "transparent" : colors.mist }}
             >
+              <GlassLens />
               <AppText className="text-xs font-semibold" style={{ color: colors.accentText }}>
                 {t("pasteCode")}
               </AppText>

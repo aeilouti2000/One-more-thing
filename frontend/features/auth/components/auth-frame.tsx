@@ -1,5 +1,5 @@
-import { caretColors, caretGap } from "@/constants/text";
-import type { ReactNode } from "react";
+import { caretColors, caretGap , preserveSpaces } from "@/constants/text";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -17,17 +17,18 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { BackdropGlassScope } from "@/components/ui/TabBlurTarget";
 import { AppLogo } from "@/components/ui/AppLogo";
 import { AppText } from "@/components/ui/AppText";
 import { GlassBackdrop } from "@/components/ui/GlassBackdrop";
 import { scaleFontSize, singleLineInput } from "@/constants/font";
 import { hexToHsl, hslToHex, withAlpha } from "@/constants/theme";
-import { preserveSpaces } from "@/constants/text";
 import { useFontScale } from "@/providers/FontScaleProvider";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+ 
 const GOOGLE_G = require("../../../assets/images/google-g.png");
 
 type AuthFieldProps = {
@@ -75,6 +76,8 @@ export function AuthFrame({
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const dark = scheme === "dark";
+  // The background alone, for the glass buttons on it (see BackdropGlassScope).
+  const [backdropTag, setBackdropTag] = useState<number | null>(null);
   const framePad = {
     paddingTop: Math.max(insets.top, 18),
     paddingBottom: Math.max(insets.bottom, 18),
@@ -94,34 +97,36 @@ export function AuthFrame({
   ];
 
   return (
-    <View
-      style={[
-        styles.root,
-        { backgroundColor: dark ? colors.deep : colors.ice },
-      ]}
-    >
-      <StatusBar style={dark ? "light" : "dark"} />
-      <GlassBackdrop />
-
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+    <BackdropGlassScope tag={backdropTag}>
+      <View
+        style={[
+          styles.root,
+          { backgroundColor: dark ? colors.deep : colors.ice },
+        ]}
       >
-        {scroll ? (
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[styles.scroll, framePad]}
-          >
-            <View style={cardStyle}>{children}</View>
-          </ScrollView>
-        ) : (
-          <View style={[styles.scroll, styles.flex, framePad]}>
-            <View style={[cardStyle, styles.cardFill]}>{children}</View>
-          </View>
-        )}
-      </KeyboardAvoidingView>
-    </View>
+        <StatusBar style={dark ? "light" : "dark"} />
+        <GlassBackdrop onGlassTag={setBackdropTag} />
+
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          {scroll ? (
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={[styles.scroll, framePad]}
+            >
+              <View style={cardStyle}>{children}</View>
+            </ScrollView>
+          ) : (
+            <View style={[styles.scroll, styles.flex, framePad]}>
+              <View style={[cardStyle, styles.cardFill]}>{children}</View>
+            </View>
+          )}
+        </KeyboardAvoidingView>
+      </View>
+    </BackdropGlassScope>
   );
 }
 
@@ -300,6 +305,8 @@ export function AuthButton({
 }: AuthButtonProps) {
   const { colors } = useTheme();
   const { isRTL } = useI18n();
+  // Glass theme: glass with the theme colour in it, like the app's other main buttons.
+  const lens = useGlassThemeLiquid();
   const isDisabled = disabled || loading;
   const { h, s, l } = hexToHsl(colors.accent);
   const start = hslToHex(h, Math.min(s, 86), Math.min(l + 8, 68));
@@ -318,17 +325,18 @@ export function AuthButton({
       ]}
     >
       <LinearGradient
-        colors={[start, end]}
+        colors={lens ? ["transparent", "transparent"] : [start, end]}
         start={{ x: isRTL ? 1 : 0, y: 0.5 }}
         end={{ x: isRTL ? 0 : 1, y: 0.5 }}
-        style={styles.button}
+        style={[styles.button, lens ? styles.lensButton : null]}
       >
+        <GlassLens radius={12} tone="accent" />
         {loading ? (
-          <ActivityIndicator color={colors.onAccent} />
+          <ActivityIndicator color={lens ? colors.ink : colors.onAccent} />
         ) : (
           <AppText
             style={{
-              color: colors.onAccent,
+              color: lens ? colors.ink : colors.onAccent,
               fontWeight: "600",
               fontSize: 16,
               lineHeight: 20,
@@ -613,6 +621,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 36,
   },
+  // The lens casts a shadow just outside its edge, which the button's clip would cut off.
+  lensButton: { overflow: "visible" },
   googleButton: {
     height: 50,
     borderRadius: 12,

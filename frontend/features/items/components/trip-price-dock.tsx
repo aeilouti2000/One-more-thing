@@ -15,6 +15,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { GlassFill } from "@/components/ui/BlurBackdrop";
 import { appFont, scaleFontSize, singleLineInput } from "@/constants/font";
@@ -391,6 +392,7 @@ function PriceLine({
 }) {
   const { t, isRTL } = useI18n();
   const { colors, glass, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const motionOff = useMotionOff();
   const { scale } = useFontScale();
   const dark = scheme === "dark";
@@ -496,9 +498,12 @@ function PriceLine({
         <View
           className="h-10 w-10 items-center justify-center rounded-full"
           // Glass lightens accentText for text; a button keeps the accent itself.
-          style={{ backgroundColor: glass ? colors.accent : colors.accentText }}
+          style={{
+            backgroundColor: lens ? "transparent" : glass ? colors.accent : colors.accentText,
+          }}
         >
-          <Ionicons name="checkmark" size={20} color={colors.onAccent} />
+          <GlassLens tone="accent" />
+          <Ionicons name="checkmark" size={20} color={lens ? colors.ink : colors.onAccent} />
         </View>
       </Pressable>
     </Animated.View>

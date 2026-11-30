@@ -8,6 +8,7 @@ import {
   FloatedCardHeader,
 } from "@/components/ui/FloatedCard";
 import { FormMessage } from "@/components/ui/FormMessage";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { withAlpha } from "@/constants/theme";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -46,6 +47,8 @@ export function ConfirmModal({
   const { colors, scheme } = useTheme();
   const { isRTL } = useI18n();
   const danger = scheme === "dark" ? "#F07178" : "#C2414A";
+  // Glass theme: lens buttons, red in the confirm, the theme colour in an alert's OK.
+  const lens = useGlassThemeLiquid();
 
   return (
     <BottomSheet visible={visible} onClose={onCancel} locked={loading}>
@@ -78,11 +81,15 @@ export function ConfirmModal({
               accessibilityRole="button"
               className="mt-5 h-[52px] items-center justify-center px-4 active:opacity-80"
               style={{
-                backgroundColor: colors.accent,
+                backgroundColor: lens ? "transparent" : colors.accent,
                 borderRadius: SHEET_BUTTON_RADIUS,
               }}
             >
-              <AppText className="text-sm font-semibold" style={{ color: colors.onAccent }}>
+              <GlassLens radius={SHEET_BUTTON_RADIUS} tone="accent" />
+              <AppText
+                className="text-sm font-semibold"
+                style={{ color: lens ? colors.ink : colors.onAccent }}
+              >
                 {cancelLabel}
               </AppText>
             </Pressable>
@@ -94,8 +101,12 @@ export function ConfirmModal({
                 accessibilityRole="button"
                 accessibilityState={{ disabled: loading, busy: loading }}
                 className="h-[52px] items-center justify-center px-4 active:opacity-80"
-                style={{ backgroundColor: danger, borderRadius: SHEET_BUTTON_RADIUS }}
+                style={{
+                  backgroundColor: lens ? "transparent" : danger,
+                  borderRadius: SHEET_BUTTON_RADIUS,
+                }}
               >
+                <GlassLens radius={SHEET_BUTTON_RADIUS} tone="danger" />
                 {loading ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
@@ -112,11 +123,12 @@ export function ConfirmModal({
                 className="h-[52px] items-center justify-center px-4 active:opacity-70"
                 style={{
                   borderRadius: SHEET_BUTTON_RADIUS,
-                  borderWidth: 1.5,
+                  borderWidth: lens ? 0 : 1.5,
                   borderColor:
                     scheme === "dark" ? withAlpha(colors.white, 0.22) : withAlpha("#12141A", 0.18),
                 }}
               >
+                <GlassLens radius={SHEET_BUTTON_RADIUS} />
                 <AppText className="text-[15px] font-semibold" style={{ color: colors.ink }}>
                   {cancelLabel}
                 </AppText>

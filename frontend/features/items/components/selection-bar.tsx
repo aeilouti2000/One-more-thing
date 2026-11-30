@@ -21,6 +21,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { GlassFill } from "@/components/ui/BlurBackdrop";
 import { getCategoryLabel } from "@/constants/categories";
@@ -514,6 +515,7 @@ function ChoiceRow({
   const { colors, scheme } = useTheme();
   const { t, isRTL } = useI18n();
   const motionOff = useMotionOff();
+  const lens = useGlassThemeLiquid();
   return (
     <Animated.View
       entering={motionOff ? undefined : FadeIn.duration(180)}
@@ -529,11 +531,15 @@ function ChoiceRow({
         style={[
           styles.back,
           {
-            backgroundColor:
-              scheme === "dark" ? withAlpha(colors.white, 0.1) : colors.white,
+            backgroundColor: lens
+              ? "transparent"
+              : scheme === "dark"
+                ? withAlpha(colors.white, 0.1)
+                : colors.white,
           },
         ]}
       >
+        <GlassLens />
         {busy ? (
           <ActivityIndicator size="small" color={colors.accentText} />
         ) : (

@@ -1,3 +1,4 @@
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { useSyncStatus } from "@/features/offline/sync-status";
 import { isOnline, useOnline } from "@/features/offline/network";
 import { Ionicons } from "@expo/vector-icons";
@@ -86,6 +87,8 @@ export default function HistoryScreen() {
   const { user } = useAuth();
   const { t, locale, isRTL } = useI18n();
   const { colors, scheme } = useTheme();
+  // Glass theme with liquid glass: buttons are lenses (see GlassLens).
+  const lens = useGlassThemeLiquid();
   const wide = useWideLayout();
   const homeId = household?.id ?? null;
   const costsEnabled = household?.costsEnabled === true;
@@ -779,14 +782,18 @@ export default function HistoryScreen() {
           <Pressable
             disabled={tripBusy}
             onPress={() => void saveTripName()}
-            className={`h-[52px] items-center justify-center rounded-2xl bg-cove-accent px-3 ${
-              tripBusy ? "opacity-45" : "active:opacity-80"
-            }`}
+            className={`h-[52px] items-center justify-center rounded-2xl px-3 ${
+              lens ? "" : "bg-cove-accent"
+            } ${tripBusy ? "opacity-45" : "active:opacity-80"}`}
           >
+            <GlassLens radius={16} tone="accent" />
             {tripBusy ? (
-              <ActivityIndicator color={colors.onAccent} />
+              <ActivityIndicator color={lens ? colors.ink : colors.onAccent} />
             ) : (
-              <AppText className="text-sm font-semibold" style={{ color: colors.onAccent }}>
+              <AppText
+                className="text-sm font-semibold"
+                style={{ color: lens ? colors.ink : colors.onAccent }}
+              >
                 {t("saveChanges")}
               </AppText>
             )}
@@ -818,8 +825,9 @@ export default function HistoryScreen() {
                   onPress={() => void moveItemTo(trip)}
                   accessibilityRole="button"
                   className="flex-row items-center justify-between gap-3 rounded-2xl px-4 py-3 active:opacity-80"
-                  style={{ backgroundColor: colors.mist }}
+                  style={{ backgroundColor: lens ? "transparent" : colors.mist }}
                 >
+                  <GlassLens radius={16} />
                   <HomeIcon kind="shop" name={trip.name} size={36} background={colors.paper} />
                   <View className="min-w-0 flex-1">
                     <AppText className="text-base font-semibold text-cove-ink" numberOfLines={1}>

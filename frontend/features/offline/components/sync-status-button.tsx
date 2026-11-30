@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import Animated, { ZoomIn, ZoomOut } from "react-native-reanimated";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { headerActionStyle, iconSize } from "@/constants/theme";
 import { openSyncSheet, useSyncStatus } from "@/features/offline/sync-status";
@@ -24,6 +25,7 @@ export function SyncStatusButton() {
   const { colors, scheme } = useTheme();
   const { t } = useI18n();
   const motionOff = useMotionOff();
+  const lens = useGlassThemeLiquid();
   if (state === "hidden") return null;
 
   const chip = headerActionStyle(scheme, colors);
@@ -48,8 +50,11 @@ export function SyncStatusButton() {
         accessibilityLabel={label}
         hitSlop={6}
         className="h-10 w-10 items-center justify-center rounded-full active:opacity-80"
-        style={{ backgroundColor: scheme === "dark" ? colors.mist : chip.backgroundColor }}
+        style={{
+          backgroundColor: lens ? "transparent" : scheme === "dark" ? colors.mist : chip.backgroundColor,
+        }}
       >
+        <GlassLens />
         {state === "syncing" ? (
           <ActivityIndicator size="small" color={scheme === "dark" ? colors.ink : chip.color} />
         ) : (

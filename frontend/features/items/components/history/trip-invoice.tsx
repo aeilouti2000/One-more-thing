@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
+import { GlassLens, GlassRim, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HomeIcon } from "@/components/ui/HomeIcon";
@@ -58,6 +59,7 @@ export function InvoiceView({
 }) {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const boughtOn = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
     month: "short",
     day: "numeric",
@@ -103,8 +105,9 @@ export function InvoiceView({
             accessibilityLabel={t("renameTrip")}
             hitSlop={8}
             className="h-9 w-9 items-center justify-center rounded-full active:opacity-70"
-            style={{ backgroundColor: colors.mist }}
+            style={{ backgroundColor: lens ? "transparent" : colors.mist }}
           >
+            <GlassLens />
             <Ionicons name="pencil" size={16} color={colors.accentText} />
           </Pressable>
         ) : null}
@@ -155,6 +158,8 @@ export function InvoiceView({
                   className="h-8 w-8 items-center justify-center rounded-full active:opacity-70"
                   style={{ backgroundColor: colors.mist }}
                 >
+                  {/* One on every row: only the light edge, like the bought rows. */}
+                  <GlassRim />
                   <Ionicons name="swap-horizontal" size={15} color={colors.accentText} />
                 </Pressable>
               ) : null}

@@ -1,3 +1,4 @@
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { InlinePane } from "@/components/ui/InlinePane";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Ionicons } from "@expo/vector-icons";
@@ -316,7 +317,7 @@ export function ItemDetailCard({
   useEffect(() => {
     if (!paneItemId || !purchase) return;
     // Async lookup: state is only set after the request resolves.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+     
     void loadPin(purchase);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the open item changes
   }, [paneItemId]);
@@ -662,6 +663,7 @@ function HistoryItemCard({
 }) {
   const { t, locale, isRTL } = useI18n();
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const categoryLabel = useCategoryLabel(purchase.category);
   const quantityLabel = purchase.unit
     ? `${purchase.quantity} ${purchase.unit}`
@@ -705,12 +707,14 @@ function HistoryItemCard({
                 hitSlop={8}
                 className="h-9 w-9 items-center justify-center rounded-full active:opacity-80"
                 style={{
-                  backgroundColor:
-                    scheme === "dark"
+                  backgroundColor: lens
+                    ? "transparent"
+                    : scheme === "dark"
                       ? "rgba(240, 113, 120, 0.16)"
                       : "rgba(194, 65, 74, 0.1)",
                 }}
               >
+                <GlassLens tone="danger" />
                 <Ionicons
                   name="trash-outline"
                   size={16}

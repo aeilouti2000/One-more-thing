@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppButton } from "@/components/ui/AppButton";
 import { AppText } from "@/components/ui/AppText";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -42,6 +43,7 @@ export default function HistorySettingsScreen() {
   const { user } = useAuth();
   const { household, adoptHome } = useHousehold();
   const { colors } = useTheme();
+  const lens = useGlassThemeLiquid();
   const { t, locale } = useI18n();
   const periodLabel = useHistoryPeriodLabel();
   const showBack = useSettingsShowBack({ nested: true });
@@ -131,9 +133,11 @@ export default function HistorySettingsScreen() {
                         accessibilityState={{ selected, disabled: isSaving }}
                         accessibilityLabel={label}
                         className={`min-w-0 flex-1 items-center rounded-2xl px-2 py-3 active:opacity-80 ${
-                          selected ? "bg-cove-accent" : "bg-cove-mist"
+                          selected ? "bg-cove-accent" : lens ? "" : "bg-cove-mist"
                         }`}
                       >
+                        {/* Glass theme: a clear lens; the chosen one stays solid. */}
+                        {selected ? null : <GlassLens radius={16} />}
                         <AppText
                           className={`text-base font-semibold ${selected ? "" : "text-cove-ink"}`}
                           style={selected ? { color: colors.onAccent } : undefined}

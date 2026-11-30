@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { iconSize } from "@/constants/theme";
 import { useI18n } from "@/providers/LanguageProvider";
 import type { HouseholdMember } from "@/features/homes/types/household";
@@ -23,6 +24,7 @@ export function PartnerCard({
   plain = false,
 }: PartnerCardProps) {
   const { t } = useI18n();
+  const lens = useGlassThemeLiquid();
   const initial = member.name.charAt(0).toUpperCase();
 
   return (
@@ -44,8 +46,9 @@ export function PartnerCard({
           accessibilityRole="button"
           accessibilityLabel={t("removeMember")}
           className="h-11 w-11 items-center justify-center rounded-full active:opacity-80"
-          style={{ backgroundColor: "rgba(248, 113, 113, 0.18)" }}
+          style={{ backgroundColor: lens ? "transparent" : "rgba(248, 113, 113, 0.18)" }}
         >
+          <GlassLens tone="danger" />
           <Ionicons name="trash-outline" size={iconSize.sm} color="#F87171" />
         </Pressable>
       ) : null}
@@ -55,8 +58,9 @@ export function PartnerCard({
           accessibilityRole="button"
           accessibilityLabel={t("leaveHome")}
           className="h-11 w-11 items-center justify-center rounded-full active:opacity-80"
-          style={{ backgroundColor: "rgba(248, 113, 113, 0.18)" }}
+          style={{ backgroundColor: lens ? "transparent" : "rgba(248, 113, 113, 0.18)" }}
         >
+          <GlassLens tone="danger" />
           <Ionicons name="exit-outline" size={iconSize.sm} color="#F87171" />
         </Pressable>
       ) : null}

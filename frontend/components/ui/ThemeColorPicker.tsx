@@ -7,6 +7,7 @@ import {
   View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppButton } from "@/components/ui/AppButton";
 import { AppText } from "@/components/ui/AppText";
 import { FormSheetModal } from "@/components/ui/FormSheetModal";
@@ -98,6 +99,7 @@ export function ThemeColorPicker() {
   const { t } = useI18n();
   const { accent, colors, glass, glassFrost, scheme, setAccent, surfaceDepth, setSurfaceDepth } =
     useTheme();
+  const lens = useGlassThemeLiquid();
   // Surface depth darkens the dark theme's solid cards; glass has none.
   const showsDepth = scheme === "dark" && !glass;
   const [open, setOpen] = useState(false);
@@ -319,8 +321,13 @@ export function ThemeColorPicker() {
           >
             <View
               className="flex-row items-center gap-1.5 px-3.5"
-              style={{ height: 34, borderRadius: 17, backgroundColor: withAlpha(colors.accentText, 0.1) }}
+              style={{
+                height: 34,
+                borderRadius: 17,
+                backgroundColor: lens ? "transparent" : withAlpha(colors.accentText, 0.1),
+              }}
             >
+              <GlassLens />
               <Ionicons name="refresh" size={15} color={colors.accentText} />
               <AppText className="text-sm font-semibold text-cove-accent-text">{t("themeColorReset")}</AppText>
             </View>

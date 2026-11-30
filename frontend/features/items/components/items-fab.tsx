@@ -538,6 +538,7 @@ function MiniAction({
   onPress: () => void;
 }) {
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const dark = scheme === "dark";
   const inactive = disabled || muted;
   // Each pill animates over its own slice of the shared timeline; higher
@@ -569,13 +570,16 @@ function MiniAction({
           styles.pill,
           {
             opacity: inactive ? 0.55 : 1,
-            borderWidth: 1,
+            borderWidth: lens ? 0 : 1,
             borderColor: withAlpha(dark ? colors.muted : colors.accentText, dark ? 0.4 : 0.34),
-            backgroundColor: withAlpha(dark ? colors.deep : colors.mist, dark ? 0.72 : 0.82),
+            backgroundColor: lens
+              ? "transparent"
+              : withAlpha(dark ? colors.deep : colors.mist, dark ? 0.72 : 0.82),
           },
         ]}
       >
-        <GlassFill soft screenBlur />
+        {/* Glass theme: a clear lens, like the + button under it. */}
+        {lens ? <GlassLens /> : <GlassFill soft screenBlur />}
         <MaterialCommunityIcons name={icon} size={18} color={colors.accentText} />
         <AppText numberOfLines={1} className="text-sm font-semibold" style={{ color: colors.ink }}>
           {label}

@@ -42,7 +42,7 @@ import { PurchaseRow } from "@/features/items/components/purchase-row";
 import { QuickAddBar } from "@/features/items/components/quick-add-bar";
 import { ReorderableList } from "@/features/items/components/reorderable-list";
 import { DialogGlass } from "@/components/ui/BlurBackdrop";
-import { GlassLens } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ItemsFab } from "@/features/items/components/items-fab";
 import { ShopAskCard } from "@/features/items/components/shop-ask-card";
@@ -294,10 +294,14 @@ export default function ItemsScreen() {
     () => suggestItems([...productLines(products), ...purchases], typed, { exclude: listItems.map((item) => item.name) }),
     [listItems, products, purchases, typed],
   );
-  const headerButton = {
-    backgroundColor: scheme === "dark" ? colors.accent : colors.white,
-    icon: scheme === "dark" ? colors.onAccent : colors.accentText,
-  };
+  // Glass theme with liquid glass: buttons are clear lenses (see GlassLens).
+  const lens = useGlassThemeLiquid();
+  const headerButton = lens
+    ? { backgroundColor: "transparent", icon: colors.ink }
+    : {
+        backgroundColor: scheme === "dark" ? colors.accent : colors.white,
+        icon: scheme === "dark" ? colors.onAccent : colors.accentText,
+      };
   const headerFg = scheme === "dark" ? colors.ink : colors.onAccent;
   const selectedCategoryLabel = useCategoryLabel(
     quickCategory === "all" ? "" : quickCategory,
@@ -1188,6 +1192,7 @@ export default function ItemsScreen() {
             className="h-11 w-11 items-center justify-center self-center rounded-full"
             style={{ backgroundColor: headerButton.backgroundColor }}
           >
+            <GlassLens />
             <Ionicons
               name="close"
               size={iconSize.md}
@@ -1269,12 +1274,12 @@ export default function ItemsScreen() {
                     hitSlop={8}
                     className="flex-row items-center gap-1 rounded-full px-2.5 py-0.5 active:opacity-70"
                     style={{
-                      backgroundColor: withAlpha(
-                        headerFg,
-                        quickCategory === "all" ? 0.1 : 0.2,
-                      ),
+                      backgroundColor: lens
+                        ? "transparent"
+                        : withAlpha(headerFg, quickCategory === "all" ? 0.1 : 0.2),
                     }}
                   >
+                    <GlassLens />
                     <Ionicons
                       name={quickCategory === "all" ? "grid-outline" : "grid"}
                       size={11}
@@ -1638,10 +1643,14 @@ export default function ItemsScreen() {
                       busyAction === "move" ? "opacity-45" : "active:opacity-80"
                     }`}
                     style={{
-                      backgroundColor:
-                        scheme === "dark" ? colors.mist : "#F4F5F7",
+                      backgroundColor: lens
+                        ? "transparent"
+                        : scheme === "dark"
+                          ? colors.mist
+                          : "#F4F5F7",
                     }}
                   >
+                    <GlassLens radius={16} />
                     <Ionicons
                       name="list-outline"
                       size={20}
@@ -1695,18 +1704,21 @@ export default function ItemsScreen() {
             <Pressable
               disabled={!listName.trim() || isSavingList}
               onPress={() => void saveList()}
-              className={`h-[52px] items-center justify-center rounded-2xl bg-cove-accent px-3 ${
+              className={`h-[52px] items-center justify-center rounded-2xl px-3 ${
+                lens ? "" : "bg-cove-accent"
+              } ${
                 !listName.trim() || isSavingList
                   ? "opacity-45"
                   : "active:opacity-80"
               }`}
             >
+              <GlassLens radius={16} tone="accent" />
               {isSavingList ? (
-                <ActivityIndicator color={colors.onAccent} />
+                <ActivityIndicator color={lens ? colors.ink : colors.onAccent} />
               ) : (
                 <AppText
                   className="text-sm font-semibold"
-                  style={{ color: colors.onAccent }}
+                  style={{ color: lens ? colors.ink : colors.onAccent }}
                 >
                   {editingListId ? t("saveChanges") : t("createList")}
                 </AppText>

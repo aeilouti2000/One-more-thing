@@ -1,3 +1,4 @@
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { caretColors, caretGap } from "@/constants/text";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -56,6 +57,7 @@ export function QuickAddBar({
   focusSignal = 0,
 }: QuickAddBarProps) {
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const { t, isRTL } = useI18n();
   const { scale } = useFontScale();
   const inputRef = useRef<TextInputHandle>(null);
@@ -232,21 +234,28 @@ export function QuickAddBar({
               busy ? "" : "active:opacity-80"
             }`}
             style={{
-              backgroundColor: addEnabled
-                ? colors.accent
-                : withAlpha(colors.accentText, dark ? 0.38 : 0.42),
+              backgroundColor: lens
+                ? "transparent"
+                : addEnabled
+                  ? colors.accent
+                  : withAlpha(colors.accentText, dark ? 0.38 : 0.42),
             }}
           >
+            <GlassLens tone={addEnabled ? "accent" : "clear"} />
             {busy ? (
-              <ActivityIndicator color={colors.onAccent} size="small" />
+              <ActivityIndicator color={lens ? colors.ink : colors.onAccent} size="small" />
             ) : (
               <Ionicons
                 name="add"
                 size={24}
                 color={
-                  addEnabled
-                    ? colors.onAccent
-                    : withAlpha(colors.onAccent, 0.72)
+                  lens
+                    ? addEnabled
+                      ? colors.ink
+                      : colors.muted
+                    : addEnabled
+                      ? colors.onAccent
+                      : withAlpha(colors.onAccent, 0.72)
                 }
               />
             )}

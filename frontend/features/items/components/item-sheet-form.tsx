@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { FormMessage } from "@/components/ui/FormMessage";
-import { GlassLens } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { getCategoryLabel } from "@/constants/categories";
 import { HomeIcon } from "@/components/ui/HomeIcon";
 import { type TranslationKey } from "@/constants/i18n";
@@ -169,6 +169,7 @@ export function ItemSheetForm(props: ItemSheetFormProps) {
   const textAlign = isRTL ? "right" : "left";
   const chipBg = dark ? withAlpha(colors.white, 0.07) : withAlpha("#12141A", 0.05);
   const subtle = dark ? withAlpha(colors.white, 0.14) : withAlpha("#12141A", 0.14);
+  const lens = useGlassThemeLiquid();
 
   function step(delta: number) {
     const current = parseDecimal(quantity);
@@ -273,8 +274,9 @@ export function ItemSheetForm(props: ItemSheetFormProps) {
                 accessibilityRole="button"
                 accessibilityLabel={pick.name}
                 className="h-8 justify-center rounded-full px-3.5 active:opacity-70"
-                style={{ backgroundColor: chipBg }}
+                style={{ backgroundColor: lens ? "transparent" : chipBg }}
               >
+                <GlassLens />
                 <AppText className="text-[13px] font-semibold text-cove-ink" numberOfLines={1}>
                   {pick.name}
                 </AppText>
@@ -520,16 +522,29 @@ export function ItemSheetForm(props: ItemSheetFormProps) {
           style={{
             height: BUTTON_HEIGHT,
             borderRadius: 18,
-            backgroundColor: canSubmit ? colors.accent : withAlpha(colors.accentText, dark ? 0.28 : 0.3),
+            backgroundColor: lens
+              ? "transparent"
+              : canSubmit
+                ? colors.accent
+                : withAlpha(colors.accentText, dark ? 0.28 : 0.3),
           }}
         >
+          <GlassLens radius={18} tone={canSubmit ? "accent" : "clear"} />
           {submitting ? (
-            <ActivityIndicator color={colors.onAccent} />
+            <ActivityIndicator color={lens ? colors.ink : colors.onAccent} />
           ) : (
             <AppText
               numberOfLines={1}
               className="text-base font-bold"
-              style={{ color: canSubmit ? colors.onAccent : withAlpha(colors.onAccent, 0.75) }}
+              style={{
+                color: lens
+                  ? canSubmit
+                    ? colors.ink
+                    : colors.muted
+                  : canSubmit
+                    ? colors.onAccent
+                    : withAlpha(colors.onAccent, 0.75),
+              }}
             >
               {canSubmit ? submitLabel : (disabledLabel ?? submitLabel)}
             </AppText>
@@ -587,6 +602,7 @@ export function ItemSheetToggle({
   onChange: (value: boolean) => void;
 }) {
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const dark = scheme === "dark";
   return (
     <Pressable
@@ -598,8 +614,16 @@ export function ItemSheetToggle({
       accessibilityState={{ checked: value }}
       accessibilityLabel={label}
       className="flex-row items-center gap-3 rounded-2xl px-4 active:opacity-80"
-      style={{ height: 48, backgroundColor: dark ? withAlpha(colors.white, 0.05) : withAlpha("#12141A", 0.04) }}
+      style={{
+        height: 48,
+        backgroundColor: lens
+          ? "transparent"
+          : dark
+            ? withAlpha(colors.white, 0.05)
+            : withAlpha("#12141A", 0.04),
+      }}
     >
+      <GlassLens radius={16} />
       {icon ? <MaterialCommunityIcons name={icon} size={18} color={colors.accentText} /> : null}
       <AppText className="min-w-0 flex-1 text-sm text-cove-ink" numberOfLines={1}>
         {label}
@@ -623,6 +647,7 @@ const MONTH_DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
 function MonthDayPicker({ value, onChange }: { value: number; onChange: (day: number) => void }) {
   const { colors, scheme } = useTheme();
   const { t } = useI18n();
+  const lens = useGlassThemeLiquid();
   const dark = scheme === "dark";
   return (
     <View
@@ -655,11 +680,15 @@ function MonthDayPicker({ value, onChange }: { value: number; onChange: (day: nu
                 height: 34,
                 backgroundColor: selected
                   ? colors.accent
-                  : dark
-                    ? withAlpha(colors.white, 0.07)
-                    : withAlpha("#12141A", 0.05),
+                  : lens
+                    ? "transparent"
+                    : dark
+                      ? withAlpha(colors.white, 0.07)
+                      : withAlpha("#12141A", 0.05),
               }}
             >
+              {/* The chosen day stays solid, like a chosen chip. */}
+              {selected ? null : <GlassLens />}
               <AppText
                 className="text-[13px] font-semibold"
                 style={{ color: selected ? colors.onAccent : colors.ink }}

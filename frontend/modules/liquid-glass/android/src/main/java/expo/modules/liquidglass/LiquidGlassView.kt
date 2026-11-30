@@ -40,6 +40,11 @@ class LiquidGlassView(context: Context, appContext: AppContext) : ExpoView(conte
     renderer?.targetTag = tag
   }
 
+  /** The page shown instead when this surface sits inside `targetTag`'s page. */
+  fun setFallbackTargetTag(tag: Int?) {
+    renderer?.fallbackTargetTag = tag
+  }
+
   fun setCornerRadius(dp: Float) {
     plainRadius = dp * density
     renderer?.cornerRadius = dp * density
@@ -51,6 +56,14 @@ class LiquidGlassView(context: Context, appContext: AppContext) : ExpoView(conte
 
   fun setDispersion(value: Float) {
     renderer?.dispersion = value.coerceIn(0f, 1f)
+  }
+
+  fun setFallbackShadeOpacity(value: Float?) {
+    renderer?.fallbackShadeOpacity = value?.coerceIn(0f, 1f) ?: Float.NaN
+  }
+
+  fun setFallbackTintColor(color: Int) {
+    renderer?.fallbackTintColor = color
   }
 
   fun setTintColor(color: Int) {

@@ -1,4 +1,5 @@
 import { ActivityIndicator, Pressable, View } from "react-native";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import {
@@ -27,6 +28,7 @@ export function ReceiptSourceModal({
 }: ReceiptSourceModalProps) {
   const { t, isRTL } = useI18n();
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
 
   return (
     <BottomSheet visible={visible} onClose={onClose} locked={reading}>
@@ -56,10 +58,14 @@ export function ReceiptSourceModal({
                     justifyContent: "center",
                     paddingVertical: 12,
                     borderRadius: floatedControlRadius,
-                    backgroundColor: colors.accent,
+                    backgroundColor: lens ? "transparent" : colors.accent,
                   }}
                 >
-                  <AppText className="text-sm font-semibold" style={{ color: colors.onAccent }}>
+                  <GlassLens radius={floatedControlRadius} tone="accent" />
+                  <AppText
+                    className="text-sm font-semibold"
+                    style={{ color: lens ? colors.ink : colors.onAccent }}
+                  >
                     {t("scanReceiptCamera")}
                   </AppText>
                 </Pressable>
@@ -74,10 +80,14 @@ export function ReceiptSourceModal({
                     justifyContent: "center",
                     paddingVertical: 12,
                     borderRadius: floatedControlRadius,
-                    backgroundColor:
-                      scheme === "dark" ? withAlpha(colors.white, 0.08) : "#F4F5F7",
+                    backgroundColor: lens
+                      ? "transparent"
+                      : scheme === "dark"
+                        ? withAlpha(colors.white, 0.08)
+                        : "#F4F5F7",
                   }}
                 >
+                  <GlassLens radius={floatedControlRadius} />
                   <AppText className="text-sm font-semibold" style={{ color: colors.ink }}>
                     {t("scanReceiptLibrary")}
                   </AppText>
