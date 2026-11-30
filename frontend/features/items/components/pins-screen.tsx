@@ -507,6 +507,9 @@ function PinsBody() {
             return (
               <Animated.View
                 key={pin.id}
+                // Fade the row as one picture, so the card's shadow does not
+                // show through the half-see-through card as a dark ring.
+                needsOffscreenAlphaCompositing
                 entering={
                   motionOff
                     ? undefined

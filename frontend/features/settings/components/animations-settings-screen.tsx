@@ -6,6 +6,7 @@ import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
+  withSequence,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
@@ -23,6 +24,13 @@ import {
   useSettingsSplitJoin,
   useSettingsTabBarInset,
 } from "@/features/settings/hooks/use-settings-chrome";
+import {
+  TAB_ARRIVING,
+  TAB_LEAVING,
+  TAB_SWITCH_MS,
+  tabContentAt,
+  tabZoomAt,
+} from "@/lib/tab-transition";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useAnimationsSetting } from "@/providers/MotionProvider";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -138,9 +146,14 @@ function MotionPreview() {
   const sheet = useSharedValue(0);
   const added = useSharedValue(0);
   const tab = useSharedValue(0);
+  // The page change plays like the real tabs (lib/tab-transition.ts): which
+  // page is open, and a clock that runs from 0 to TAB_SWITCH_MS on a change.
+  const page = useSharedValue(0);
+  const clock = useSharedValue(TAB_SWITCH_MS);
 
   useEffect(() => {
     let step = 0;
+    let open = 0;
     // A plain timer drives the steps, so they keep coming with animations off.
     const timer = setInterval(() => {
       step = (step + 1) % 4;
@@ -151,9 +164,20 @@ function MotionPreview() {
       );
       added.set(withTiming(step >= 2 ? 1 : 0, { duration: 220 }));
       tab.set(withSpring(step === 3 ? 1 : 0, { mass: 1, stiffness: 235, damping: 20 }));
+      const next = step === 3 ? 1 : 0;
+      if (next !== open) {
+        open = next;
+        page.set(next);
+        clock.set(
+          withSequence(
+            withTiming(0, { duration: 0 }),
+            withTiming(TAB_SWITCH_MS, { duration: TAB_SWITCH_MS, easing: Easing.linear }),
+          ),
+        );
+      }
     }, STEP_MS);
     return () => clearInterval(timer);
-  }, [added, sheet, tab]);
+  }, [added, clock, page, sheet, tab]);
 
   const sheetStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: (1 - sheet.value) * SHEET_HEIGHT }],
@@ -164,8 +188,20 @@ function MotionPreview() {
     marginBottom: added.value * ROW_GAP,
     opacity: added.value,
   }));
-  const listStyle = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, Math.max(0, tab.value)) }));
-  const otherStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, tab.value)) }));
+  const listStyle = useAnimatedStyle(() => {
+    const role = { role: page.value === 0 ? TAB_ARRIVING : TAB_LEAVING, from: 1, zoomFrom: 1 };
+    return {
+      opacity: tabContentAt(role, clock.value),
+      transform: [{ scale: tabZoomAt(role, clock.value) }],
+    };
+  });
+  const otherStyle = useAnimatedStyle(() => {
+    const role = { role: page.value === 1 ? TAB_ARRIVING : TAB_LEAVING, from: 1, zoomFrom: 1 };
+    return {
+      opacity: tabContentAt(role, clock.value),
+      transform: [{ scale: tabZoomAt(role, clock.value) }],
+    };
+  });
   const pillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: tab.value * TAB_CELL }],
   }));

@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/PinnedHeader";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { PageGlassScope, TabBlurSurface } from "@/components/ui/TabBlurTarget";
+import { TabFadeBody } from "@/components/ui/TabTransition";
 import { spacing, tabBar } from "@/constants/theme";
 import { useWideLayout } from "@/hooks/use-wide-layout";
 import { SETTINGS_MASTER_WIDTH } from "@/lib/layout";
@@ -597,6 +598,9 @@ export function Screen({
       ) : top && !pinning ? (
         <View style={{ zIndex: 2 }}>{top}</View>
       ) : null}
+      {/* In a tab, what is under the header fades with the tab switch. The
+          background, the backdrop and the band above stay as they are. */}
+      <TabFadeBody>
       {virtualized ? (
         listBody
       ) : scroll ? (
@@ -657,6 +661,7 @@ export function Screen({
           {flow}
         </View>
       )}
+      </TabFadeBody>
     </SafeAreaView>
   );
 
