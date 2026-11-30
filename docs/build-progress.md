@@ -150,3 +150,26 @@ The owner asked for a strict test of the codebase, one commit per feature (a bra
 - APK 2.9.4 (versionCode 52, EAS build `14ef0dd7`, from `1012b1b`): https://expo.dev/artifacts/eas/HD1qy-bBPdxsi1bHobmdLjxhGhlJ-9hqbbVs5K3N_5Q.apk. Contains the task manager, liquid glass and widget native code; points at production.
 - That APK on a throwaway emulator against production (two throwaway accounts, deleted afterwards): log in, home, cold start without errors, the background task registers, a question sent by the production server through Firebase is drawn by the app while it is in the background, opening the app clears the tray. Not checkable on an emulator: the answer buttons themselves (the app skips push setup on emulators, `Device.isDevice`), so the first real check is on a phone.
 - Render: `APP_LATEST_VERSION=2.9.4` and `APP_DOWNLOAD_URL` set to the new APK. `APP_MIN_VERSION` stays 2.6.0, so the update is offered, not forced.
+
+## Release 2.9.5 (2026-11-30)
+
+Same request as 2.9.4, for the work done on the S24 test copy after it; the first build was cancelled by the owner while queued, and the drag-scroll, Urgent-dot and Expo 58.1 changes were added before building again.
+
+**Before committing**
+
+- Checks on every commit: app type-check, lint with zero warnings, 189–192 tests; Expo Doctor 20/20 after `expo install --fix`. Backend (unchanged since 2.9.4): type-check, build, 143 unit tests, 85 database tests on Postgres 16.
+- An independent review found two real problems, fixed: the update screen's buttons had no backdrop for their glass; during a tab fade the outgoing page's buttons showed the incoming page (each `Screen` is now a `PageGlassScope` of its own page). Not applicable: lens buttons on an older APK through an OTA (2.9.5 is a new runtime). The History switch change in every theme with liquid glass was the owner's request.
+
+**Branches** (stacked, merged into `development` with one merge commit each)
+
+- `fix/glass-polish`: glass widgets without the outline; hairline rim on icon tiles (`highlightWidth`); liquid glass re-records after Android drops its recordings in the background; History switch without swelling or tap flash; both History pages stay built.
+- `feature/glass-lens-buttons`: lens buttons in the Glass theme (clear / accent / danger), page buttons show the page's background (`fallbackTargetTag`).
+- `feature/icon-colors`: Appearance → Icon colors (Theme color / Colorful / Colorful tiles).
+- `fix/drag-scroll-and-expo-58-1`: dragging an item to the page edge scrolls the page; the red dot next to "Urgent" removed; Expo SDK 58.1 patch updates.
+- Release prep `09ddd43` + `c6b3889` (version 2.9.5, versionCode 53, What's new 1–7). `main` = `development` = `c6b3889`, pushed.
+
+**Release**
+
+- Render deploy `dep-dc6pi2utlv9c73frtq7g` (`c6b3889`), live; no backend code change.
+- APK 2.9.5 (versionCode 53, EAS build `53f7a09f`, from `c6b3889`): https://expo.dev/artifacts/eas/yISGjKAQzHwtwieTch1Q4iRbMYa8bKssy5IX977NZ38.apk. Copy in `~/Projects/One-more-thing-archive/apk/`.
+- Render: `APP_LATEST_VERSION=2.9.5` and `APP_DOWNLOAD_URL` set to the new APK; `APP_MIN_VERSION` stays 2.6.0 (offered, not forced).
