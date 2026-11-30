@@ -98,6 +98,15 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
   /** The rim light equally bright all the way round, instead of coming from one side. */
   var highlightEven = false
 
+  /** How wide the rim light is, in dp. */
+  var highlightWidthDp = HIGHLIGHT_WIDTH_DP
+    set(value) {
+      val width = value.coerceAtLeast(0.1f)
+      if (width == field) return
+      field = width
+      highlightPaint.maskFilter = BlurMaskFilter(width * density / 2f, BlurMaskFilter.Blur.NORMAL)
+    }
+
   /** Where the look is heading: 0 resting, 1 pressed. */
   var morphTarget = 0f
     set(value) {
@@ -364,7 +373,7 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
         strength = HIGHLIGHT_ALPHA
       }
       highlightPaint.strokeWidth =
-        ceil(min(HIGHLIGHT_WIDTH_DP * density, min(width, height) / 2f)) * 2f
+        ceil(min(highlightWidthDp * density, min(width, height) / 2f)) * 2f
       highlightPaint.alpha = (strength * highlightOpacity * 255).roundToInt().coerceIn(0, 255)
       canvas.drawPath(shapePath, highlightPaint)
       canvas.restoreToCount(save)
@@ -391,7 +400,9 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
 
     // The shape and the inner shadow need no page behind them.
     if (shapeDirty) rebuildShape()
-    if (innerShadowDirty) {
+    // Android throws away every recording when the app goes to the background
+    // (see [recordingLost]), so a missing one is recorded again too.
+    if (innerShadowDirty || recordingLost(innerShadowNode)) {
       recordInnerShadow(width, height)
       innerShadowDirty = false
     }
@@ -420,7 +431,12 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
     backdropMatrix.setConcat(screenToGlass, targetToScreen)
     backdropMatrix.getValues(matrixValues)
 
-    if (backdropDirty || content !== lastContent || !matrixValues.contentEquals(lastMatrixValues)) {
+    if (
+      backdropDirty ||
+        recordingLost(backdropNode) ||
+        content !== lastContent ||
+        !matrixValues.contentEquals(lastMatrixValues)
+    ) {
       recordBackdrop(content, width, height)
       matrixValues.copyInto(lastMatrixValues)
       lastContent = content
@@ -429,6 +445,19 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
     setReady(true)
     return true
   }
+
+  /**
+   * True when a recording here was thrown away. When the app's window is
+   * stopped (Home, another app, screen off) Android frees its graphics memory
+   * and empties every RenderNode in the window, these included. Views draw
+   * themselves again when the app comes back, but these nodes are recorded only
+   * when something here changes: without this check the glass would show
+   * nothing behind it, only its tint and rim, until then. (A node not recorded
+   * yet is caught by its dirty flag; an inner shadow too small to draw records
+   * nothing, so it has nothing to lose.)
+   */
+  private fun recordingLost(node: RenderNode): Boolean =
+    !node.hasDisplayList() && (node !== innerShadowNode || now(INNER_SHADOW_RADIUS) >= 0.5f)
 
   private fun setReady(next: Boolean) {
     if (ready == next) return

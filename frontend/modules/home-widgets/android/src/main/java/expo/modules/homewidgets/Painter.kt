@@ -4,10 +4,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.widget.RemoteViews
@@ -109,60 +107,3 @@ internal fun drawRing(context: Context, fraction: Float, color: Int, track: Int)
   }
   return bitmap
 }
-
-/**
- * The rim of a glass widget, `widthDp` × `heightDp`: a soft light across the
- * top, and an outline that shines at the top-left and bottom-right corners and
- * fades to a faint line along the middle of each side, like light catching
- * the edge of a glass tile. White on transparent, laid over the background.
- */
-internal fun drawGlassRim(context: Context, widthDp: Int, heightDp: Int): Bitmap {
-  // At most 2 pixels per dp: sharp enough for a hairline, and small enough to
-  // send to the home screen on every update.
-  val scale = context.resources.displayMetrics.density.coerceAtMost(2f)
-  val width = (widthDp * scale).roundToInt().coerceAtLeast(1)
-  val height = (heightDp * scale).roundToInt().coerceAtLeast(1)
-  val radius = context.resources.getDimension(R.dimen.hw_radius) /
-    context.resources.displayMetrics.density * scale
-  val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-  val canvas = Canvas(bitmap)
-  val w = width.toFloat()
-  val h = height.toFloat()
-
-  // The light across the top (as the old hw_edge drawable had).
-  val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    shader = LinearGradient(
-      0f, 0f, 0f, h,
-      intArrayOf(withAlpha(WHITE, 0.14f), withAlpha(WHITE, 0f), withAlpha(WHITE, 0f)),
-      floatArrayOf(0f, 0.35f, 1f),
-      Shader.TileMode.CLAMP,
-    )
-  }
-  canvas.drawRoundRect(RectF(0f, 0f, w, h), radius, radius, sheen)
-
-  // The outline, brightest where the light hits the corners.
-  val stroke = 1.5f * scale
-  val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    style = Paint.Style.STROKE
-    strokeWidth = stroke
-    shader = LinearGradient(
-      0f, 0f, w, h,
-      intArrayOf(
-        withAlpha(WHITE, 0.90f),
-        withAlpha(WHITE, 0.25f),
-        withAlpha(WHITE, 0.07f),
-        withAlpha(WHITE, 0.07f),
-        withAlpha(WHITE, 0.25f),
-        withAlpha(WHITE, 0.75f),
-      ),
-      floatArrayOf(0f, 0.18f, 0.40f, 0.60f, 0.82f, 1f),
-      Shader.TileMode.CLAMP,
-    )
-  }
-  val inset = stroke / 2
-  val edge = (radius - inset).coerceAtLeast(0f)
-  canvas.drawRoundRect(RectF(inset, inset, w - inset, h - inset), edge, edge, rim)
-  return bitmap
-}
-
-private const val WHITE = 0xFFFFFFFF.toInt()

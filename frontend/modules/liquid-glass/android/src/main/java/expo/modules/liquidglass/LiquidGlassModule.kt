@@ -104,6 +104,9 @@ class LiquidGlassModule : Module() {
       Prop("highlightEven") { view: LiquidGlassView, value: Boolean? ->
         view.setHighlightEven(value ?: false)
       }
+      Prop("highlightWidth") { view: LiquidGlassView, value: Float? ->
+        view.setHighlightWidth(value ?: 0.5f)
+      }
       Prop("tintMultiply") { view: LiquidGlassView, value: Boolean? ->
         view.setTintMultiply(value ?: false)
       }

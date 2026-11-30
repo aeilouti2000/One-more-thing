@@ -86,6 +86,8 @@ export type LiquidGlassProps = ViewProps &
      * the two corners facing away.
      */
     highlightEven?: boolean;
+    /** How wide the rim light is, in dp (default 0.5). */
+    highlightWidth?: number;
     ref?: Ref<ViewHandle>;
   };
 

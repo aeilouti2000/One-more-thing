@@ -864,7 +864,7 @@ function CurrentHomeCard({
           className="h-12 w-12 items-center justify-center rounded-2xl"
           style={{ backgroundColor: withAlpha(colors.accentText, dark ? 0.18 : 0.12) }}
         >
-          <GlassRim radius={16} />
+          <GlassRim radius={16} thin />
           <Ionicons name="home" size={22} color={colors.accentText} />
         </View>
         <View className="min-w-0 flex-1">

@@ -206,7 +206,14 @@ export function GlassLens({
  * through itself (it is in it), so its own background stays. Put it first
  * inside the control.
  */
-export function GlassRim({ radius = 999 }: { radius?: number }) {
+export function GlassRim({
+  radius = 999,
+  thin = false,
+}: {
+  radius?: number;
+  /** A hairline rim for the square icon tiles (see ICON_TILE). */
+  thin?: boolean;
+}) {
   const liquid = useGlassThemeLiquid();
   if (!liquid || !LiquidGlass) return null;
 
@@ -214,15 +221,23 @@ export function GlassRim({ radius = 999 }: { radius?: number }) {
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <LiquidGlass
         cornerRadius={radius}
-        highlightOpacity={1}
+        highlightOpacity={thin ? ICON_TILE.rimOpacity : 1}
         highlightEven
-        innerShadowRadius={LENS.innerShadow}
-        innerShadowOpacity={1}
+        highlightWidth={thin ? ICON_TILE.rimWidth : undefined}
+        innerShadowRadius={thin ? 0 : LENS.innerShadow}
+        innerShadowOpacity={thin ? 0 : 1}
         style={StyleSheet.absoluteFill}
       />
     </View>
   );
 }
+
+/**
+ * Icon tiles get a hairline: the rim light 1px wide (0.5dp is 2px on most
+ * phones) and softer, and no shadow band inside the top edge, which on a
+ * small tile read as part of a thick border.
+ */
+const ICON_TILE = { rimWidth: 0.2, rimOpacity: 0.55 };
 
 const styles = StyleSheet.create({
   clip: { overflow: "hidden" },

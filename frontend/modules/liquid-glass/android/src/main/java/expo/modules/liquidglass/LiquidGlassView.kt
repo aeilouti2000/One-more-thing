@@ -93,6 +93,11 @@ class LiquidGlassView(context: Context, appContext: AppContext) : ExpoView(conte
     renderer?.highlightEven = even
   }
 
+  /** How wide the rim light is, in dp. */
+  fun setHighlightWidth(widthDp: Float) {
+    renderer?.highlightWidthDp = widthDp
+  }
+
   /** True: the tint colours the page behind like coloured glass instead of covering it. */
   fun setTintMultiply(multiply: Boolean) {
     renderer?.tintMultiply = multiply

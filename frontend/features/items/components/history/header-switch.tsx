@@ -180,7 +180,7 @@ const SWITCH_PAD = 4;
 
 // The glass switch follows the nav bar's glass (GlassTabBar): the track is the
 // bar's frosted glass, the pill is always the clear lens the nav pill becomes
-// while it travels, on the same stiff spring, swelling a little as it moves.
+// while it travels, on the same stiff spring. It keeps its size while it moves.
 const GLASS_BLUR = 8;
 const TRACK_LENS = 16;
 const TRACK_TINT = 0.4;
@@ -202,9 +202,6 @@ function trackBand(band: string): string {
   return hslToHex(h, s, Math.max(0, l - TRACK_DARKER));
 }
 const FOLLOW_SPRING = { mass: 1, stiffness: 1000, damping: 63.2 };
-const SWELL_X_SPRING = { mass: 1, stiffness: 250, damping: 19 };
-const SWELL_Y_SPRING = { mass: 1, stiffness: 250, damping: 22.1 };
-const LENS_SCALE = 1.1;
 const LENS_ARRIVED = 0.08;
 /** How far a finger moves sideways before it is dragging the pill, in dp. */
 const DRAG_START = 8;
@@ -239,12 +236,16 @@ function GlassHeaderSwitch({ value, label, options, onChange }: SwitchProps) {
   const slot = isRTL ? count - 1 - index : index;
   const spot = useSharedValue(slot);
   const goal = useSharedValue(slot);
-  const swellX = useSharedValue(1);
-  const swellY = useSharedValue(1);
   const trackWidth = useSharedValue(0);
   // A finger holding the pill, and the side it is over while dragging.
   const held = useSharedValue(0);
   const hover = useSharedValue(-1);
+  /**
+   * 1 from the moment a finger picks the pill up until it has settled after
+   * the release. A tap moves it without this: as a plain pill, because the
+   * lens on so short a trip only flashes on and off.
+   */
+  const dragTrip = useSharedValue(0);
 
   // The side that is really open, for the drag to compare with (state read
   // inside the gesture can be an old copy).
@@ -277,6 +278,7 @@ function GlassHeaderSwitch({ value, label, options, onChange }: SwitchProps) {
     .failOffsetY([-24, 24])
     .onStart((event) => {
       held.set(1);
+      dragTrip.set(1);
       const at = slotAt(event.x);
       hover.set(Math.round(at));
       spot.set(withSpring(at, FOLLOW_SPRING));
@@ -303,15 +305,15 @@ function GlassHeaderSwitch({ value, label, options, onChange }: SwitchProps) {
   // 0 a plain pill, 1 a lens. The glass view animates the change itself.
   const lens = useSharedValue(0);
 
-  // Like the nav pill: a lens that swells a little while it is held or
-  // travelling; a plain pill again once it has arrived.
+  // Like the nav pill: a lens while a finger holds it and until it has
+  // arrived after the release (same size, no swelling); a plain pill again
+  // after that. A tap only slides the plain pill.
   useAnimatedReaction(
-    () => held.value > 0 || Math.abs(spot.value - goal.value) > LENS_ARRIVED,
+    () => held.value > 0 || (dragTrip.value > 0 && Math.abs(spot.value - goal.value) > LENS_ARRIVED),
     (active, previous) => {
       if (active === previous) return;
       lens.set(active ? 1 : 0);
-      swellX.set(withSpring(active ? LENS_SCALE : 1, SWELL_X_SPRING));
-      swellY.set(withSpring(active ? LENS_SCALE : 1, SWELL_Y_SPRING));
+      if (!active) dragTrip.set(0);
     },
   );
 
@@ -319,9 +321,9 @@ function GlassHeaderSwitch({ value, label, options, onChange }: SwitchProps) {
     const width = trackWidth.value;
     if (width <= 0) return { opacity: 0 };
     const cell = Math.max(0, width - SWITCH_PAD * 2) / count;
-    const half = (cell * swellX.value) / 2;
+    const half = cell / 2;
     const room = SWITCH_PAD / 2;
-    // Whatever its size, the pill stays inside the track.
+    // The pill stays inside the track.
     const middle = Math.min(
       width - room - half,
       Math.max(room + half, SWITCH_PAD + (spot.value + 0.5) * cell),
@@ -330,11 +332,7 @@ function GlassHeaderSwitch({ value, label, options, onChange }: SwitchProps) {
       opacity: 1,
       width: cell,
       // Moved with a transform: a `left` would be mirrored on right-to-left phones.
-      transform: [
-        { translateX: middle - width / 2 },
-        { scaleX: swellX.value },
-        { scaleY: swellY.value },
-      ],
+      transform: [{ translateX: middle - width / 2 }],
     };
   });
 
