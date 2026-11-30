@@ -2,20 +2,12 @@ import { HomeIcon } from "@/components/ui/HomeIcon";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import Animated, {
-  Easing,
-  FadeIn,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { AppText } from "@/components/ui/AppText";
 import { cardLift } from "@/constants/theme";
 import { useHousehold } from "@/features/homes/hooks/use-household";
 import { formatMoney } from "@/features/items/utils/currency";
 import { useCategoryLabel } from "@/features/items/providers/categories-provider";
-import { KEEP_MOTION } from "@/lib/motion";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -25,8 +17,6 @@ import { StatusBadge } from "./status-badge";
 
 export const CARD_RADIUS = 22;
 const SELECTION_BORDER = 2;
-const URGENT_COLOR = "#EF4444";
-const URGENT_DOT = 6;
 /** How long the − / + stay open after the last tap before folding away. */
 const STEPPER_IDLE_MS = 2500;
 
@@ -364,50 +354,16 @@ export function PurchaseRow({
   );
 }
 
-/** "Urgent" next to the name, with a small red dot that slowly breathes. */
+/** "Urgent" pill next to the name. */
 function UrgentChip({ label }: { label: string }) {
   const { scheme } = useTheme();
   const dark = scheme === "dark";
-  const breath = useSharedValue(0);
-
-  useEffect(() => {
-    breath.set(
-      withRepeat(
-        withTiming(1, { duration: 1800, easing: Easing.out(Easing.quad) }),
-        -1,
-        false,
-        undefined,
-        // "Urgent" keeps breathing with animations off: it is a status, not decoration.
-        KEEP_MOTION,
-      ),
-    );
-  }, [breath]);
-
-  const ring = useAnimatedStyle(() => ({
-    opacity: 0.75 * (1 - breath.value),
-    transform: [{ scale: 1 + 2 * breath.value }],
-  }));
 
   return (
     <View
-      className="shrink-0 flex-row items-center gap-1.5 rounded-full py-0.5 ps-2 pe-2.5"
+      className="shrink-0 flex-row items-center rounded-full px-2.5 py-0.5"
       style={{ backgroundColor: dark ? "rgba(239,68,68,0.16)" : "rgba(239,68,68,0.12)" }}
     >
-      <View style={{ width: URGENT_DOT, height: URGENT_DOT }}>
-        <Animated.View
-          style={[
-            StyleSheet.absoluteFill,
-            { borderRadius: URGENT_DOT / 2, backgroundColor: URGENT_COLOR },
-            ring,
-          ]}
-        />
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            { borderRadius: URGENT_DOT / 2, backgroundColor: URGENT_COLOR },
-          ]}
-        />
-      </View>
       <AppText
         className="text-xs font-bold"
         style={{ color: dark ? "#FCA5A5" : "#B91C1C" }}
