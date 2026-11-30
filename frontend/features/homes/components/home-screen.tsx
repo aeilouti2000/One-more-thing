@@ -37,6 +37,7 @@ import { useAuth } from "@/features/auth/providers/auth-provider";
 import {
   SettingsCardCopy,
   SettingsCardIcon,
+  useIconTileColors,
 } from "@/features/settings/components/settings-ui";
 import { useWideLayout } from "@/hooks/use-wide-layout";
 import { useI18n } from "@/providers/LanguageProvider";
@@ -849,6 +850,11 @@ function CurrentHomeCard({
   const { colors, glass, scheme } = useTheme();
   const { t } = useI18n();
   const dark = scheme === "dark";
+  const homeTile = useIconTileColors(
+    "home",
+    withAlpha(colors.accentText, dark ? 0.18 : 0.12),
+    colors.accentText,
+  );
   const ordered = [...members].sort((a, b) =>
     a.id === currentUserId ? -1 : b.id === currentUserId ? 1 : 0,
   );
@@ -868,10 +874,10 @@ function CurrentHomeCard({
       <View className="flex-row items-center gap-3">
         <View
           className="h-12 w-12 items-center justify-center rounded-2xl"
-          style={{ backgroundColor: withAlpha(colors.accentText, dark ? 0.18 : 0.12) }}
+          style={{ backgroundColor: homeTile.tile }}
         >
           <GlassRim radius={16} thin />
-          <Ionicons name="home" size={22} color={colors.accentText} />
+          <Ionicons name="home" size={22} color={homeTile.icon} />
         </View>
         <View className="min-w-0 flex-1">
           <AppText className="text-xs font-semibold text-cove-muted">{t("currentHome")}</AppText>

@@ -39,6 +39,7 @@ import {
   type SwipeAction,
   type SwipeActionPrefs,
 } from "@/features/items/utils/swipe-actions";
+import { iconColor, useIconColorMode } from "@/lib/icon-colors";
 import { KEEP_MOTION } from "@/lib/motion";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
@@ -139,6 +140,24 @@ export function SettingsChoiceTile({
   );
 }
 
+/**
+ * The colours of a square icon tile under the Icon colors setting.
+ * `themeTile` is the tile's usual background; in "theme" mode the icon is
+ * `themeIcon` (the theme colour), otherwise the icon's own fixed colour.
+ */
+export function useIconTileColors(
+  name: string,
+  themeTile: string,
+  themeIcon: string,
+): { tile: string; icon: string } {
+  const { mode } = useIconColorMode();
+  const { scheme } = useTheme();
+  if (mode === "theme") return { tile: themeTile, icon: themeIcon };
+  const icon = iconColor(name, scheme);
+  if (mode === "colorful") return { tile: themeTile, icon };
+  return { tile: withAlpha(icon, scheme === "dark" ? 0.18 : 0.14), icon };
+}
+
 export function SettingsCardIcon({
   icon,
   communityIcon,
@@ -149,16 +168,17 @@ export function SettingsCardIcon({
   communityIcon?: keyof typeof MaterialCommunityIcons.glyphMap;
   colors: { mist: string; accentText: string };
 }) {
+  const tint = useIconTileColors(communityIcon ?? icon, colors.mist, colors.accentText);
   return (
     <View
       className="h-11 w-11 items-center justify-center rounded-2xl"
-      style={{ backgroundColor: colors.mist }}
+      style={{ backgroundColor: tint.tile }}
     >
       <GlassRim radius={16} thin />
       {communityIcon ? (
-        <MaterialCommunityIcons name={communityIcon} size={22} color={colors.accentText} />
+        <MaterialCommunityIcons name={communityIcon} size={22} color={tint.icon} />
       ) : (
-        <Ionicons name={icon} size={22} color={colors.accentText} />
+        <Ionicons name={icon} size={22} color={tint.icon} />
       )}
     </View>
   );

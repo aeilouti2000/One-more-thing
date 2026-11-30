@@ -42,6 +42,7 @@ import {
   useSettingsSplitJoin,
   useSettingsTabBarInset,
 } from "@/features/settings/hooks/use-settings-chrome";
+import { ICON_COLOR_MODES, type IconColorMode, useIconColorMode } from "@/lib/icon-colors";
 import { useLiquidGlassSetting } from "@/lib/liquid-glass";
 import type { ThemePreference } from "@/lib/theme-storage";
 import { liquidGlassAvailable } from "@/modules/liquid-glass/src";
@@ -67,7 +68,23 @@ const TEXT_SIZE_LABELS: Record<FontScaleLevel, TranslationKey> = {
 };
 
 /** Which setting's sheet is open. */
-type Sheet = "color" | "frost" | "textSize";
+const ICON_COLOR_LABELS: Record<IconColorMode, TranslationKey> = {
+  theme: "iconColorsTheme",
+  colorful: "iconColorsColorful",
+  tinted: "iconColorsTinted",
+};
+
+/** Shown in the Icon colors sheet, so each choice can be seen before closing it. */
+const ICON_COLOR_SAMPLES = [
+  "notifications-outline",
+  "home-outline",
+  "color-palette-outline",
+  "language-outline",
+  "pie-chart-outline",
+  "lock-closed-outline",
+] as const;
+
+type Sheet = "color" | "frost" | "textSize" | "iconColors";
 
 /** A theme card's share of the page width; the rest shows its neighbours. */
 const CARD_WIDTH_RATIO = 0.56;
@@ -88,6 +105,7 @@ export default function AppearanceSettingsScreen() {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const closeSheet = () => setSheet(null);
   const liquidGlass = useLiquidGlassSetting();
+  const iconColors = useIconColorMode();
 
   return (
     <Screen tabBarInset={tabBarInset}>
@@ -106,6 +124,13 @@ export default function AppearanceSettingsScreen() {
           title={t("themeColor")}
           summary={accent.toUpperCase()}
           onPress={() => setSheet("color")}
+          colors={colors}
+        />
+        <SettingsNavCard
+          icon="apps-outline"
+          title={t("iconColors")}
+          summary={t(ICON_COLOR_LABELS[iconColors.mode])}
+          onPress={() => setSheet("iconColors")}
           colors={colors}
         />
         {glass ? (
@@ -145,6 +170,21 @@ export default function AppearanceSettingsScreen() {
       <BottomSheet visible={sheet === "color"} onClose={closeSheet}>
         <SheetTitle title={t("themeColor")} />
         <ThemeColorPicker />
+      </BottomSheet>
+
+      <BottomSheet visible={sheet === "iconColors"} onClose={closeSheet}>
+        <SheetTitle title={t("iconColors")} body={t("iconColorsBody")} />
+        <View className="mb-4 flex-row flex-wrap justify-center gap-3">
+          {ICON_COLOR_SAMPLES.map((icon) => (
+            <SettingsCardIcon key={icon} icon={icon} colors={colors} />
+          ))}
+        </View>
+        <SegmentedToggle
+          value={iconColors.mode}
+          options={ICON_COLOR_MODES.map((id) => ({ id, label: t(ICON_COLOR_LABELS[id]) }))}
+          onChange={iconColors.setMode}
+          accessibilityLabel={t("iconColors")}
+        />
       </BottomSheet>
 
       <BottomSheet visible={sheet === "frost"} onClose={closeSheet}>
