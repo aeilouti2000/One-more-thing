@@ -125,3 +125,28 @@ Branch `history-period` from `main` (`7dd6062`), built in a separate checkout (`
 
 - Merged into `main` as one commit on 2026-11-24 and published by OTA on runtime 2.9.3 (no version bump: `runtimeVersion` follows the app version, so a bump would cut 2.9.3 phones off the update).
 - Backend released 2026-11-24 (23:11 UTC): fresh backup `~/omt-release-backup/prod-before-history-period-20261124-0209.dump`, restored into a throwaway Postgres 18 (push tokens deleted) and migrated with the new server: 033 applied, all 18 homes on 3 months with 12 kept until 2026-12-23, new homes on 3, partner refused (403), clean-up deleted nothing, also with the notice faked as over (oldest trip 2026-09-24 is still inside 3 months on 2026-12-24; the first purchases go in early January 2027, totals kept). Then `main` (`2696d58`) pushed and deployed (`dep-dc2cg3qvcj2c73954mkg`, live). Production after: 34 migrations, 18 homes on 3 months / 12 until 2026-12-23, 399 items, 25 users, no errors in the logs. Checked through the live API with a test account (new home 3 months; 12 at once; back to 3 waits until 2026-12-23; 4 refused; `history` in the changes answer), then deleted.
+
+## Release 2.9.4 (2026-11-30)
+
+The owner asked for a strict test of the codebase, one commit per feature (a branch per big feature, the small ones together), merging into `development` and `main`, a new APK, and the backend deployed.
+
+**Before committing**
+
+- Mockups (`docs/*mockup*.html`) and five unused Expo starter images moved out of the repo.
+- Checks: app type-check, lint with zero warnings, 189 tests; backend type-check, build, 143 unit tests, 85 database tests on Postgres 16 and on Postgres 18 (production's version). Expo Doctor's only complaint: 12 Expo packages one patch behind (not updated in this release).
+- An independent review of all the uncommitted work found six real problems, fixed with tests: Expo pushes for "Anything missing?" waited for Firebase; no timeout on the Google sign-in; a failed token clean-up stopped delivery; two permanent Firebase errors not recognised; the app's registration failed against an older server; a newer purchase in another unit hid an older remembered price that fits. One claim (the question shown twice with the app open) was checked against the library source and is not real.
+
+**Branches** (each built on the one before, each one checked on its own)
+
+- `fix/small-improvements`: mockups removed; prices by weight and volume (already shipped by OTA on 2026-11-26) and the older-price fallback; opening the app clears its notifications; swipe lanes and offline notice; glass widget rim; this file's History period record.
+- `feature/android-liquid-glass`: nav bar lens, Glass-theme surfaces, pinned header; then the History switch lens and finer card edges.
+- `feature/tab-fade-through`.
+- `feature/shop-ask-reply-buttons`: Firebase data messages for "Anything missing?" (migration 034 `push_tokens.fcm_token`, `FcmSender`, env `FCM_SERVICE_ACCOUNT`), `expo-task-manager` background answers.
+- Merged into `development` (one merge commit per branch), release prep `1012b1b` (version 2.9.4, versionCode 52, What's new), `main` fast-forwarded, all pushed.
+
+**Release**
+
+- Render deploy `dep-dc6k7qs9v7es73e5q4t0` (`1012b1b`), live; then `FCM_SERVICE_ACCOUNT` set (deploy `dep-dc6k8p67bikc73enkll0`). Checked on production with a throwaway account: migration 034 in place (a device with `deviceToken` registers), a malformed `deviceToken` is refused, account deleted.
+- APK 2.9.4 (versionCode 52, EAS build `14ef0dd7`, from `1012b1b`): https://expo.dev/artifacts/eas/HD1qy-bBPdxsi1bHobmdLjxhGhlJ-9hqbbVs5K3N_5Q.apk. Contains the task manager, liquid glass and widget native code; points at production.
+- That APK on a throwaway emulator against production (two throwaway accounts, deleted afterwards): log in, home, cold start without errors, the background task registers, a question sent by the production server through Firebase is drawn by the app while it is in the background, opening the app clears the tray. Not checkable on an emulator: the answer buttons themselves (the app skips push setup on emulators, `Device.isDevice`), so the first real check is on a phone.
+- Render: `APP_LATEST_VERSION=2.9.4` and `APP_DOWNLOAD_URL` set to the new APK. `APP_MIN_VERSION` stays 2.6.0, so the update is offered, not forced.
