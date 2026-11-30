@@ -1,3 +1,4 @@
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { caretColors, caretGap } from "@/constants/text";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
@@ -40,6 +41,7 @@ export default function CategoriesScreen() {
 function CategoriesBody() {
   const { t, isRTL } = useI18n();
   const { colors, glass, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const { scale } = useFontScale();
   const showBack = useSettingsShowBack({ nested: true });
   const tabBarInset = useSettingsTabBarInset();
@@ -148,15 +150,22 @@ function CategoriesBody() {
               canAdd ? "active:opacity-80" : ""
             }`}
             style={{
-              backgroundColor: canAdd
-                ? colors.accent
-                : withAlpha(colors.accentText, dark ? 0.35 : 0.28),
+              backgroundColor: lens
+                ? "transparent"
+                : canAdd
+                  ? colors.accent
+                  : withAlpha(colors.accentText, dark ? 0.35 : 0.28),
             }}
           >
+            <GlassLens tone={canAdd ? "accent" : "clear"} />
             {busy ? (
-              <ActivityIndicator color={colors.onAccent} size="small" />
+              <ActivityIndicator color={lens ? colors.ink : colors.onAccent} size="small" />
             ) : (
-              <Ionicons name="add" size={20} color={colors.onAccent} />
+              <Ionicons
+                name="add"
+                size={20}
+                color={lens ? (canAdd ? colors.ink : colors.muted) : colors.onAccent}
+              />
             )}
           </Pressable>
         </View>

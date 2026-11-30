@@ -1,3 +1,4 @@
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { productLines, useProducts } from "@/features/sync/products";
 import { qk, readCache } from "@/features/offline/query-client";
 import { lockFromSync } from "@/features/items/hooks/use-shop-lock";
@@ -158,7 +159,11 @@ function TripBody() {
   const closePage = useCallback(() => router.back(), []);
   const { categories } = useCategories();
   const { colors, scheme } = useTheme();
-  const headerAction = headerActionStyle(scheme, colors);
+  // Glass theme with liquid glass: buttons are clear lenses (see GlassLens).
+  const lens = useGlassThemeLiquid();
+  const headerAction = lens
+    ? { backgroundColor: "transparent", color: colors.ink }
+    : headerActionStyle(scheme, colors);
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const params = useLocalSearchParams<{
     listId?: string;
@@ -1424,6 +1429,7 @@ function TripBody() {
             className="h-11 w-11 items-center justify-center rounded-full active:opacity-80"
             style={{ backgroundColor: headerAction.backgroundColor }}
           >
+            <GlassLens />
             <Ionicons name="share-outline" size={iconSize.sm} color={headerAction.color} />
           </Pressable>
         }
@@ -1550,8 +1556,11 @@ function TripBody() {
                     disabled={isSavingName}
                     accessibilityRole="button"
                     accessibilityLabel={name}
-                    className="rounded-full border border-cove-line bg-cove-mist px-4 py-2 active:opacity-80"
+                    className={`rounded-full px-4 py-2 active:opacity-80 ${
+                      lens ? "" : "border border-cove-line bg-cove-mist"
+                    }`}
                   >
+                    <GlassLens />
                     <AppText className="text-sm font-semibold text-cove-ink">{name}</AppText>
                   </Pressable>
                 ))}
@@ -2041,13 +2050,17 @@ function HoldOption({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const lens = useGlassThemeLiquid();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      className="flex-row items-center gap-3 rounded-2xl bg-cove-mist px-4 py-4 active:opacity-80"
+      className={`flex-row items-center gap-3 rounded-2xl px-4 py-4 active:opacity-80 ${
+        lens ? "" : "bg-cove-mist"
+      }`}
     >
+      <GlassLens radius={16} />
       <Ionicons name={icon} size={iconSize.sm} color={colors.accentText} />
       <AppText className="text-base font-semibold text-cove-ink">{label}</AppText>
     </Pressable>

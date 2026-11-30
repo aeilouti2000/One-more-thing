@@ -3,6 +3,7 @@ import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 import { useFocusEffect } from "expo-router";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { GlassRim } from "@/components/ui/LiquidSurfaces";
 import { RequireSession } from "@/features/auth/components/require-session";
 import { CategoryFilter } from "@/features/items/components/category-filter";
 import { AppText } from "@/components/ui/AppText";
@@ -583,6 +584,8 @@ function PinsBody() {
                       }`}
                       style={{ backgroundColor: colors.accent }}
                     >
+                      {/* One on every row: only the light edge, like the bought rows. */}
+                      <GlassRim />
                       {isAddingThis ? (
                         <ActivityIndicator color={colors.onAccent} size="small" />
                       ) : (

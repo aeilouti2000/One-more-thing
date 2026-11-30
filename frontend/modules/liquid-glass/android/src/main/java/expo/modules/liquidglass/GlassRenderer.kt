@@ -60,7 +60,22 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
       if (field != value) {
         field = value
         target = null
-        rejectedTag = null
+        rejectedTags.clear()
+        backdropDirty = true
+      }
+    }
+
+  /**
+   * A second page, shown when this surface turns out to sit inside
+   * [targetTag]'s page: a button that is part of the page shows the page's
+   * background instead (a target that holds only the background).
+   */
+  var fallbackTargetTag: Int? = null
+    set(value) {
+      if (field != value) {
+        field = value
+        target = null
+        rejectedTags.clear()
         backdropDirty = true
       }
     }
@@ -88,6 +103,15 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
       }
     }
   var tintColor = Color.TRANSPARENT
+
+  /**
+   * While the surface shows [fallbackTargetTag]'s page (a button that is part
+   * of the page, showing only its background): the dark shade to use instead
+   * of the usual one (NaN: the usual one), and a colour laid over the tint, to
+   * stand in for the see-through card the button sits on.
+   */
+  var fallbackShadeOpacity = Float.NaN
+  var fallbackTintColor = Color.TRANSPARENT
 
   /**
    * The tint colours the page behind like coloured glass (white stays the
@@ -171,8 +195,10 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
   private val lastMatrixValues = FloatArray(9)
 
   private var target: LiquidGlassTargetView? = null
-  /** A target this surface turned out to be inside. Not looked up again while it stays attached. */
-  private var rejectedTag: Int? = null
+  /** [target] is the fallback page. */
+  private var onFallback = false
+  /** Targets this surface turned out to be inside. Not looked up again while it stays attached. */
+  private val rejectedTags = HashSet<Int>(2)
   private var lastContent: RenderNode? = null
   private var padding = 0
   private var ready = false
@@ -216,7 +242,7 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
     }
     target = null
     // It may have been moved out of the page it was inside.
-    rejectedTag = null
+    rejectedTags.clear()
     shapeDirty = true
     effectDirty = true
     backdropDirty = true
@@ -344,7 +370,10 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
         Color.argb(tintAlpha, Color.red(tintColor), Color.green(tintColor), Color.blue(tintColor))
       if (tintMultiply) canvas.drawColor(tint, BlendMode.MULTIPLY) else canvas.drawColor(tint)
     }
-    val shadeOpacity = now(SHADE_OPACITY)
+    val fallbackLook = hasBackdrop && onFallback
+    if (fallbackLook && Color.alpha(fallbackTintColor) > 0) canvas.drawColor(fallbackTintColor)
+    val shadeOpacity =
+      if (fallbackLook && !fallbackShadeOpacity.isNaN()) fallbackShadeOpacity else now(SHADE_OPACITY)
     if (shadeOpacity > MIN_OPACITY) {
       canvas.drawColor(Color.argb((shadeOpacity * 255).roundToInt().coerceIn(0, 255), 0, 0, 0))
     }
@@ -466,34 +495,41 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
     view.invalidate()
   }
 
+  /** The page to show: [targetTag]'s, or [fallbackTargetTag]'s when this surface is inside the first. */
   private fun resolveTarget(): LiquidGlassTargetView? {
-    val tag = targetTag
-    if (tag == null) {
-      target = null
-      return null
+    val primary = pick(targetTag)
+    val found = primary ?: pick(fallbackTargetTag)
+    if (found !== target) {
+      target = found
+      backdropDirty = true
     }
+    val fallback = primary == null && found != null
+    if (fallback != onFallback) {
+      onFallback = fallback
+      view.invalidate()
+    }
+    return found
+  }
+
+  /** The target with this tag, if it is on screen and this surface is not inside it. */
+  private fun pick(tag: Int?): LiquidGlassTargetView? {
+    if (tag == null || tag in rejectedTags) return null
     val current = target
     if (current != null && current.id == tag && current.isAttachedToWindow) return current
-    if (tag == rejectedTag) return null
 
     val found = try {
       view.appContext.findView<View>(tag) as? LiquidGlassTargetView
     } catch (_: Throwable) {
       null
     }
-    target = when {
-      found == null || !found.isAttachedToWindow -> null
-      // A surface inside its own target would have to draw itself: Android
-      // crashes on that, so such a surface stays plain.
-      isInside(found) -> {
-        rejectedTag = tag
-        Log.w(TAG, "A glass surface is inside the page it shows; drawing it plain.")
-        null
-      }
-      else -> found
+    if (found == null || !found.isAttachedToWindow) return null
+    // A surface inside its own target would have to draw itself: Android
+    // crashes on that, so that target is never used.
+    if (isInside(found)) {
+      rejectedTags.add(tag)
+      return null
     }
-    backdropDirty = true
-    return target
+    return found
   }
 
   private fun isInside(ancestor: View): Boolean {

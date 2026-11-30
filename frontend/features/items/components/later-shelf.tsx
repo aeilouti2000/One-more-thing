@@ -3,6 +3,7 @@ import * as Haptics from "expo-haptics";
 import { memo } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import type { Purchase } from "@/features/items/types/purchase";
 import { formatLaterDay } from "@/features/items/utils/later-dates";
@@ -33,6 +34,7 @@ export const LaterShelf = memo(function LaterShelf({
 }: LaterShelfProps) {
   const { t, locale } = useI18n();
   const { colors } = useTheme();
+  const lens = useGlassThemeLiquid();
   const motionOff = useMotionOff();
   if (items.length === 0) return null;
 
@@ -92,9 +94,12 @@ export const LaterShelf = memo(function LaterShelf({
                   accessibilityRole="button"
                   accessibilityLabel={`${t("laterBringBack")}, ${item.name}`}
                   accessibilityState={{ disabled: busyId !== null, busy }}
-                  className="h-9 min-w-[92px] items-center justify-center rounded-full border border-cove-line px-3.5 active:opacity-80"
+                  className={`h-9 min-w-[92px] items-center justify-center rounded-full px-3.5 active:opacity-80 ${
+                    lens ? "" : "border border-cove-line"
+                  }`}
                   style={{ opacity: busyId !== null && !busy ? 0.5 : 1 }}
                 >
+                  <GlassLens />
                   {busy ? (
                     <ActivityIndicator size="small" color={colors.accentText} />
                   ) : (

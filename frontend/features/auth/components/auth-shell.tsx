@@ -36,6 +36,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { BackdropGlassScope } from "@/components/ui/TabBlurTarget";
 import { AppLogo } from "@/components/ui/AppLogo";
 import { AppText } from "@/components/ui/AppText";
 import { GlassBackdrop } from "@/components/ui/GlassBackdrop";
@@ -135,6 +137,8 @@ export function AuthShell({ children }: { children: ReactNode }) {
   if (AUTH_PATHS.has(pathname) && pathname !== authPath) setAuthPath(pathname);
   const isWelcome = authPath === "/welcome";
   const [screenHeight, setScreenHeight] = useState(0);
+  // The background alone, for the glass buttons on it (see BackdropGlassScope).
+  const [backdropTag, setBackdropTag] = useState<number | null>(null);
   const [welcomeHeight, setWelcomeHeight] = useState(0);
   // The brand + feature tiles shrink to fit the space above the sheet.
   const [heroSlot, setHeroSlot] = useState(0);
@@ -255,174 +259,176 @@ export function AuthShell({ children }: { children: ReactNode }) {
 
   return (
     <AuthShellContext.Provider value={context}>
-      <View
-        style={styles.root}
-        onLayout={(event) => setScreenHeight(event.nativeEvent.layout.height)}
-      >
-        <StatusBar style={dark ? "light" : "dark"} />
-        <LinearGradient
-          colors={glow.gradient}
-          locations={[0, 0.32, 0.68, 1]}
-          style={StyleSheet.absoluteFill}
-        />
-        <GlassBackdrop />
-
-        {/* Big brand, centered in the space above the Welcome sheet */}
-        <Animated.View
-          pointerEvents={isWelcome ? "box-none" : "none"}
-          style={[
-            styles.hero,
-            {
-              top: barTop + BAR_HEIGHT,
-              height: Math.max(0, welcomeTop - barTop - BAR_HEIGHT),
-            },
-            heroStyle,
-          ]}
+      <BackdropGlassScope tag={backdropTag}>
+        <View
+          style={styles.root}
+          onLayout={(event) => setScreenHeight(event.nativeEvent.layout.height)}
         >
-          <View
-            style={styles.heroFit}
-            onLayout={(event) => setHeroSlot(event.nativeEvent.layout.height)}
-          >
-            <View
-              onLayout={(event) =>
-                setHeroContent(event.nativeEvent.layout.height)
-              }
-              style={[
-                styles.heroContent,
-                heroScale < 1 ? { transform: [{ scale: heroScale }] } : null,
-              ]}
-            >
-              <Animated.View
-                style={[
-                  logoIntro,
-                  styles.logoGlow,
-                  {
-                    backgroundColor: withAlpha(
-                      colors.accentText,
-                      dark ? 0.16 : 0.14,
-                    ),
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.logoShadow,
-                    { shadowColor: dark ? "#000" : glow.text },
-                  ]}
-                >
-                  <AppLogo size={64} />
-                </View>
-              </Animated.View>
-              <Animated.View style={titleIntro}>
-                <AppText
-                  className="text-[22px] font-extrabold"
-                  style={[styles.heroTitle, { color: glow.text }]}
-                >
-                  {t("appName")}
-                </AppText>
-              </Animated.View>
-              <Animated.View style={taglineIntro}>
-                <AppText
-                  className="text-[13px]"
-                  style={[styles.heroTagline, { color: glow.muted }]}
-                >
-                  {t("welcomeTagline")}
-                </AppText>
-              </Animated.View>
-              <View style={styles.showcase}>
-                <WelcomeShowcase
-                  active={isWelcome && heroReady}
-                  intro={intro}
-                />
-              </View>
-            </View>
-          </View>
-        </Animated.View>
+          <StatusBar style={dark ? "light" : "dark"} />
+          <LinearGradient
+            colors={glow.gradient}
+            locations={[0, 0.32, 0.68, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+          <GlassBackdrop onGlassTag={setBackdropTag} />
 
-        {/* Top bar: back (form pages), small brand (form pages), theme + language */}
-        <View style={[styles.bar, { top: barTop, flexDirection: row }]}>
+          {/* Big brand, centered in the space above the Welcome sheet */}
           <Animated.View
-            style={backStyle}
-            pointerEvents={isWelcome ? "none" : "auto"}
-          >
-            <ToolButton
-              icon={isRTL ? "chevron-forward" : "chevron-back"}
-              label={t("back")}
-              tint={toolTint}
-              color={glow.text}
-              onPress={leaveForm}
-            />
-          </Animated.View>
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.mini, { flexDirection: row }, miniStyle]}
-          >
-            <AppLogo size={30} />
-            <AppText
-              numberOfLines={1}
-              className="text-base font-bold"
-              style={{ color: glow.text }}
-            >
-              {t("appName")}
-            </AppText>
-          </Animated.View>
-          <View style={[styles.tools, { flexDirection: row }]}>
-            <ToolButton
-              icon={dark ? "sunny-outline" : "moon-outline"}
-              label={t("appearance")}
-              tint={toolTint}
-              color={glow.text}
-              onPress={() => setScheme(dark ? "light" : "dark")}
-            />
-            <ToolButton
-              icon="language-outline"
-              label={t("languageLabel")}
-              tint={toolTint}
-              color={glow.text}
-              onPress={() => setLocale(locale === "ar" ? "en" : "ar")}
-            />
-          </View>
-        </View>
-
-        {/* The sheet: always full height; on Welcome it rests low */}
-        <Animated.View
-          pointerEvents="box-none"
-          style={[StyleSheet.absoluteFill, sheetStyle]}
-        >
-          <View
+            pointerEvents={isWelcome ? "box-none" : "none"}
             style={[
-              styles.sheet,
+              styles.hero,
               {
-                top: openTop,
-                height: Math.max(0, screenHeight - openTop),
-                backgroundColor: sheetColor,
-                borderColor: dark
-                  ? withAlpha("#FFFFFF", 0.08)
-                  : withAlpha(colors.ink, 0.06),
-                shadowColor: dark ? "#000" : glow.text,
-                shadowOpacity: dark ? 0.45 : 0.08,
+                top: barTop + BAR_HEIGHT,
+                height: Math.max(0, welcomeTop - barTop - BAR_HEIGHT),
               },
+              heroStyle,
             ]}
           >
-            <GestureDetector gesture={dismiss}>
-              <View style={styles.handleArea}>
-                <View
+            <View
+              style={styles.heroFit}
+              onLayout={(event) => setHeroSlot(event.nativeEvent.layout.height)}
+            >
+              <View
+                onLayout={(event) =>
+                  setHeroContent(event.nativeEvent.layout.height)
+                }
+                style={[
+                  styles.heroContent,
+                  heroScale < 1 ? { transform: [{ scale: heroScale }] } : null,
+                ]}
+              >
+                <Animated.View
                   style={[
-                    styles.handle,
+                    logoIntro,
+                    styles.logoGlow,
                     {
                       backgroundColor: withAlpha(
-                        colors.muted,
-                        dark ? 0.35 : 0.3,
+                        colors.accentText,
+                        dark ? 0.16 : 0.14,
                       ),
                     },
                   ]}
-                />
+                >
+                  <View
+                    style={[
+                      styles.logoShadow,
+                      { shadowColor: dark ? "#000" : glow.text },
+                    ]}
+                  >
+                    <AppLogo size={64} />
+                  </View>
+                </Animated.View>
+                <Animated.View style={titleIntro}>
+                  <AppText
+                    className="text-[22px] font-extrabold"
+                    style={[styles.heroTitle, { color: glow.text }]}
+                  >
+                    {t("appName")}
+                  </AppText>
+                </Animated.View>
+                <Animated.View style={taglineIntro}>
+                  <AppText
+                    className="text-[13px]"
+                    style={[styles.heroTagline, { color: glow.muted }]}
+                  >
+                    {t("welcomeTagline")}
+                  </AppText>
+                </Animated.View>
+                <View style={styles.showcase}>
+                  <WelcomeShowcase
+                    active={isWelcome && heroReady}
+                    intro={intro}
+                  />
+                </View>
               </View>
-            </GestureDetector>
-            <View style={styles.flex}>{children}</View>
+            </View>
+          </Animated.View>
+
+          {/* Top bar: back (form pages), small brand (form pages), theme + language */}
+          <View style={[styles.bar, { top: barTop, flexDirection: row }]}>
+            <Animated.View
+              style={backStyle}
+              pointerEvents={isWelcome ? "none" : "auto"}
+            >
+              <ToolButton
+                icon={isRTL ? "chevron-forward" : "chevron-back"}
+                label={t("back")}
+                tint={toolTint}
+                color={glow.text}
+                onPress={leaveForm}
+              />
+            </Animated.View>
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.mini, { flexDirection: row }, miniStyle]}
+            >
+              <AppLogo size={30} />
+              <AppText
+                numberOfLines={1}
+                className="text-base font-bold"
+                style={{ color: glow.text }}
+              >
+                {t("appName")}
+              </AppText>
+            </Animated.View>
+            <View style={[styles.tools, { flexDirection: row }]}>
+              <ToolButton
+                icon={dark ? "sunny-outline" : "moon-outline"}
+                label={t("appearance")}
+                tint={toolTint}
+                color={glow.text}
+                onPress={() => setScheme(dark ? "light" : "dark")}
+              />
+              <ToolButton
+                icon="language-outline"
+                label={t("languageLabel")}
+                tint={toolTint}
+                color={glow.text}
+                onPress={() => setLocale(locale === "ar" ? "en" : "ar")}
+              />
+            </View>
           </View>
-        </Animated.View>
-      </View>
+
+          {/* The sheet: always full height; on Welcome it rests low */}
+          <Animated.View
+            pointerEvents="box-none"
+            style={[StyleSheet.absoluteFill, sheetStyle]}
+          >
+            <View
+              style={[
+                styles.sheet,
+                {
+                  top: openTop,
+                  height: Math.max(0, screenHeight - openTop),
+                  backgroundColor: sheetColor,
+                  borderColor: dark
+                    ? withAlpha("#FFFFFF", 0.08)
+                    : withAlpha(colors.ink, 0.06),
+                  shadowColor: dark ? "#000" : glow.text,
+                  shadowOpacity: dark ? 0.45 : 0.08,
+                },
+              ]}
+            >
+              <GestureDetector gesture={dismiss}>
+                <View style={styles.handleArea}>
+                  <View
+                    style={[
+                      styles.handle,
+                      {
+                        backgroundColor: withAlpha(
+                          colors.muted,
+                          dark ? 0.35 : 0.3,
+                        ),
+                      },
+                    ]}
+                  />
+                </View>
+              </GestureDetector>
+              <View style={styles.flex}>{children}</View>
+            </View>
+          </Animated.View>
+        </View>
+      </BackdropGlassScope>
     </AuthShellContext.Provider>
   );
 }
@@ -440,6 +446,7 @@ function ToolButton({
   color: string;
   onPress: () => void;
 }) {
+  const lens = useGlassThemeLiquid();
   return (
     <Pressable
       accessibilityRole="button"
@@ -448,7 +455,8 @@ function ToolButton({
       hitSlop={6}
       className="active:opacity-70"
     >
-      <View style={[styles.tool, { backgroundColor: tint }]}>
+      <View style={[styles.tool, { backgroundColor: lens ? "transparent" : tint }]}>
+        <GlassLens />
         <Ionicons name={icon} size={18} color={color} />
       </View>
     </Pressable>

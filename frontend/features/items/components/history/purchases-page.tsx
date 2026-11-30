@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import type { ReactElement, ReactNode, RefObject } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { AppTextField } from "@/components/ui/AppTextField";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -276,6 +277,8 @@ export function FilterChip({
   chipRef?: RefObject<ViewHandle | null>;
 }) {
   const { colors } = useTheme();
+  // Glass theme: a clear lens; the chosen chip stays solid.
+  const lens = useGlassThemeLiquid() && !selected;
   return (
     <View ref={chipRef} collapsable={false}>
       <Pressable
@@ -290,11 +293,12 @@ export function FilterChip({
         style={{
           paddingStart: icon ? 6 : 12,
           paddingEnd: 12,
-          backgroundColor: selected ? colors.accent : colors.paper,
-          borderWidth: 1,
+          backgroundColor: selected ? colors.accent : lens ? "transparent" : colors.paper,
+          borderWidth: lens ? 0 : 1,
           borderColor: selected ? colors.accent : colors.line,
         }}
       >
+        {lens ? <GlassLens /> : null}
         {icon}
         <AppText
           className="text-xs font-semibold"

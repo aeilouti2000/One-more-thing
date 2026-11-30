@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { FormMessage } from "@/components/ui/FormMessage";
@@ -43,6 +44,7 @@ export function IconSheet({
 }) {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const { household } = useHousehold();
   const icons = useHomeIcons();
   const online = useOnline();
@@ -282,15 +284,21 @@ export function IconSheet({
           accessibilityRole="button"
           accessibilityLabel={t("iconUpload")}
           accessibilityState={{ disabled: !online || busy !== null }}
-          className="mt-1 h-[48px] flex-row items-center justify-center gap-2 rounded-2xl bg-cove-accent active:opacity-80"
+          className={`mt-1 h-[48px] flex-row items-center justify-center gap-2 rounded-2xl active:opacity-80 ${
+            lens ? "" : "bg-cove-accent"
+          }`}
           style={{ opacity: online ? 1 : 0.5 }}
         >
+          <GlassLens radius={16} tone="accent" />
           {busy === "upload" ? (
-            <ActivityIndicator color={colors.onAccent} />
+            <ActivityIndicator color={lens ? colors.ink : colors.onAccent} />
           ) : (
             <>
-              <Ionicons name="image-outline" size={18} color={colors.onAccent} />
-              <AppText className="text-sm font-semibold" style={{ color: colors.onAccent }}>
+              <Ionicons name="image-outline" size={18} color={lens ? colors.ink : colors.onAccent} />
+              <AppText
+                className="text-sm font-semibold"
+                style={{ color: lens ? colors.ink : colors.onAccent }}
+              >
                 {t("iconUpload")}
               </AppText>
             </>
@@ -306,8 +314,12 @@ export function IconSheet({
           accessibilityRole="button"
           accessibilityLabel={t("iconSave")}
           className="h-[48px] items-center justify-center rounded-2xl active:opacity-80"
-          style={{ backgroundColor: dark ? colors.mist : colors.ice, opacity: canSave || busy === "save" ? 1 : 0.5 }}
+          style={{
+            backgroundColor: lens ? "transparent" : dark ? colors.mist : colors.ice,
+            opacity: canSave || busy === "save" ? 1 : 0.5,
+          }}
         >
+          <GlassLens radius={16} />
           {busy === "save" ? (
             <ActivityIndicator color={colors.accentText} />
           ) : (

@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { ToastMessage } from "@/components/ui/ToastMessage";
 import { CostEntrySheet } from "@/features/items/components/cost-entry-sheet";
@@ -235,6 +236,8 @@ function ActionChip({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const lens = useGlassThemeLiquid();
+  const labelColor = lens ? colors.ink : primary ? colors.onAccent : colors.ink;
   return (
     <Pressable
       onPress={onPress}
@@ -242,16 +245,25 @@ function ActionChip({
       accessibilityLabel={label}
       className="h-10 flex-row items-center gap-1.5 rounded-full px-3.5 active:opacity-75"
       style={{
-        backgroundColor: primary ? colors.accent : withAlpha(colors.accentText, 0.08),
-        borderWidth: primary ? 0 : 1,
+        backgroundColor: lens
+          ? "transparent"
+          : primary
+            ? colors.accent
+            : withAlpha(colors.accentText, 0.08),
+        borderWidth: primary || lens ? 0 : 1,
         borderColor,
       }}
     >
-      <Ionicons name={icon} size={16} color={primary ? colors.onAccent : colors.accentText} />
+      <GlassLens tone={primary ? "accent" : "clear"} />
+      <Ionicons
+        name={icon}
+        size={16}
+        color={lens ? (primary ? colors.ink : colors.accentText) : primary ? colors.onAccent : colors.accentText}
+      />
       <AppText
         numberOfLines={1}
         className="text-sm font-semibold"
-        style={{ color: primary ? colors.onAccent : colors.ink }}
+        style={{ color: labelColor }}
       >
         {label}
       </AppText>

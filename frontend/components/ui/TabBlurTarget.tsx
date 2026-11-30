@@ -78,6 +78,21 @@ export function useTabGlassTag() {
   return page === undefined ? focused : page;
 }
 
+/**
+ * The page's background as a glass target of its own (see GlassBackdrop). A
+ * glass button that is part of the page cannot show the page it sits in; it
+ * shows this instead. Null where there is none.
+ */
+const BackdropGlassTagContext = createContext<number | null>(null);
+
+export function BackdropGlassScope({ tag, children }: { tag: number | null; children: ReactNode }) {
+  return <BackdropGlassTagContext.Provider value={tag}>{children}</BackdropGlassTagContext.Provider>;
+}
+
+export function useBackdropGlassTag() {
+  return useContext(BackdropGlassTagContext);
+}
+
 export function TabBlurSurface({
   children,
   onGlassTag,

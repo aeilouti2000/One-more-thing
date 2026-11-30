@@ -26,7 +26,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Pressable, Switch, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
-import { GlassRim } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, GlassRim, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { iconSize, withAlpha } from "@/constants/theme";
 import { NeedsInternetTag, useNeedsInternet } from "@/features/offline/components/needs-internet";
 import { showNeedsInternet } from "@/features/offline/sync-status";
@@ -652,6 +652,7 @@ function SwipePreview({ left, right }: { left: SwipeAction; right: SwipeAction }
 export function SwipeActionSettings() {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const [prefs, setPrefs] = useState<SwipeActionPrefs>(readSwipeActions);
   const [openSide, setOpenSide] = useState<"left" | "right" | null>(null);
 
@@ -726,10 +727,11 @@ export function SwipeActionSettings() {
                   accessibilityLabel={`${title}, ${label(action)}`}
                   className="flex-row items-center gap-3 rounded-2xl px-2.5 py-2.5 active:opacity-80"
                   style={{
-                    backgroundColor: colors.mist,
+                    backgroundColor: lens ? "transparent" : colors.mist,
                     opacity: taken && !active ? 0.5 : 1,
                   }}
                 >
+                  <GlassLens radius={16} />
                   <View
                     className="h-9 w-9 items-center justify-center rounded-xl"
                     style={{ backgroundColor: swipeActionTile(action, scheme) }}

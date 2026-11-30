@@ -1,5 +1,6 @@
 import { useHousehold } from "@/features/homes/hooks/use-household";
 import { productLines, useProducts } from "@/features/sync/products";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { InlinePane, useReverseRows } from "@/components/ui/InlinePane";
 import { caretColors, caretGap } from "@/constants/text";
 import { usePurchasesData } from "@/features/items/hooks/use-purchases";
@@ -441,6 +442,7 @@ function ReceiptSummary({
   const { t, isRTL } = useI18n();
   const reverseRows = useReverseRows();
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   let placed = 0;
   for (const item of items) {
     const parsed = parseCostInput(values[item.id] ?? "");
@@ -479,13 +481,19 @@ function ReceiptSummary({
                   accessibilityState={{ selected }}
                   className="max-w-full rounded-xl px-2.5 py-1.5 active:opacity-80"
                   style={{
-                    backgroundColor: selected
-                      ? withAlpha(colors.accentText, scheme === "dark" ? 0.28 : 0.16)
-                      : scheme === "dark"
-                        ? withAlpha(colors.white, 0.06)
-                        : "#F4F5F7",
+                    backgroundColor: lens
+                      ? "transparent"
+                      : selected
+                        ? withAlpha(colors.accentText, scheme === "dark" ? 0.28 : 0.16)
+                        : scheme === "dark"
+                          ? withAlpha(colors.white, 0.06)
+                          : "#F4F5F7",
                   }}
                 >
+                  <GlassLens
+                    radius={12}
+                    tint={selected ? withAlpha(colors.accentText, 0.22) : undefined}
+                  />
                   <AppText className="text-xs font-medium text-cove-ink" numberOfLines={1}>
                     {line.name ? `${line.name} · ` : ""}
                     {formatMoney(line.amount, currency)}
@@ -550,6 +558,7 @@ function CostSheetBody({
   const { t, isRTL } = useI18n();
   const reverseRows = useReverseRows();
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const sheet = useFormSheet();
   const single = items.length === 1;
 
@@ -575,19 +584,23 @@ function CostSheetBody({
           accessibilityRole="button"
           accessibilityLabel={t("scanReceipt")}
           accessibilityState={{ disabled: loading || scanning, busy: scanning }}
-          className={`mb-4 items-center justify-center gap-2 rounded-2xl border px-3 py-3 ${
-            loading || scanning ? "opacity-50" : "active:opacity-80"
-          }`}
+          className={`mb-4 items-center justify-center gap-2 rounded-2xl px-3 py-3 ${
+            lens ? "" : "border"
+          } ${loading || scanning ? "opacity-50" : "active:opacity-80"}`}
           style={{
             flexDirection: reverseRows ? "row-reverse" : "row",
             borderColor:
               scheme === "dark"
                 ? withAlpha(colors.white, 0.14)
                 : withAlpha("#12141A", 0.1),
-            backgroundColor:
-              scheme === "dark" ? withAlpha(colors.white, 0.04) : "#F4F5F7",
+            backgroundColor: lens
+              ? "transparent"
+              : scheme === "dark"
+                ? withAlpha(colors.white, 0.04)
+                : "#F4F5F7",
           }}
         >
+          <GlassLens radius={16} />
           {scanning ? (
             <ActivityIndicator color={colors.accentText} />
           ) : (
@@ -718,10 +731,11 @@ function CostSheetBody({
           style={{
             height: ACTION_HEIGHT,
             borderRadius: ACTION_RADIUS,
-            borderWidth: 1.5,
+            borderWidth: lens ? 0 : 1.5,
             borderColor: withAlpha(colors.accentText, 0.6),
           }}
         >
+          <GlassLens radius={ACTION_RADIUS} />
           <AppText numberOfLines={1} className="text-sm font-semibold" style={{ color: colors.accentText }}>
             {skipLabel}
           </AppText>
@@ -738,16 +752,17 @@ function CostSheetBody({
           style={{
             height: ACTION_HEIGHT,
             borderRadius: ACTION_RADIUS,
-            backgroundColor: colors.accent,
+            backgroundColor: lens ? "transparent" : colors.accent,
           }}
         >
+          <GlassLens radius={ACTION_RADIUS} tone="accent" />
           {loading ? (
-            <ActivityIndicator color={colors.onAccent} />
+            <ActivityIndicator color={lens ? colors.ink : colors.onAccent} />
           ) : (
             <AppText
               numberOfLines={1}
               className="text-sm font-semibold"
-              style={{ color: colors.onAccent }}
+              style={{ color: lens ? colors.ink : colors.onAccent }}
             >
               {confirmLabel}
             </AppText>

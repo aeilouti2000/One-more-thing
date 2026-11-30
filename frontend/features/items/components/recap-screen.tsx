@@ -1,3 +1,4 @@
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { useOlderMonths, withOlderMonths } from "@/features/sync/month-purchases";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
@@ -66,7 +67,11 @@ function RecapBody() {
   const currency = household?.currency ?? "JOD";
   const name = monthLabel(month, locale);
   const before = monthLabel(previousMonth(month), locale);
-  const headerAction = headerActionStyle(scheme, colors);
+  // Glass theme with liquid glass: a clear lens instead of a filled circle.
+  const headerLens = useGlassThemeLiquid();
+  const headerAction = headerLens
+    ? { backgroundColor: "transparent", color: colors.ink }
+    : headerActionStyle(scheme, colors);
   const good = scheme === "dark" ? "#6EE7A8" : "#2E7D32";
   const bad = scheme === "dark" ? "#F07178" : "#C2414A";
 
@@ -123,6 +128,7 @@ function RecapBody() {
               className="h-11 w-11 items-center justify-center rounded-full active:opacity-80"
               style={{ backgroundColor: headerAction.backgroundColor }}
             >
+              <GlassLens />
               <Ionicons name="share-outline" size={iconSize.sm} color={headerAction.color} />
             </Pressable>
           ) : undefined

@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Dimensions, Modal, Pressable, ScrollView, View } from "react-native";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { BlurBackdrop, DialogGlass, GlassFill } from "@/components/ui/BlurBackdrop";
 import { floatedCardStyle, iconSize } from "@/constants/theme";
@@ -27,6 +28,8 @@ export function OptionMenu({
   onClose: () => void;
 }) {
   const { colors, scheme, shadow } = useTheme();
+  // Glass theme: the chosen option sits in a lens, like the list menu's.
+  const lens = useGlassThemeLiquid();
   const motionOff = useMotionOff();
   const frame = menuFrame(anchor, isRTL);
 
@@ -75,17 +78,22 @@ export function OptionMenu({
                     onClose();
                   }}
                   className="flex-row items-center justify-between rounded-2xl px-3 py-3 active:opacity-80"
-                  style={{ backgroundColor: selected ? colors.accent : "transparent" }}
+                  style={{ backgroundColor: selected && !lens ? colors.accent : "transparent" }}
                 >
+                  {selected ? <GlassLens radius={16} tone="accent" /> : null}
                   <AppText
                     numberOfLines={1}
                     className="min-w-0 flex-1 text-sm font-medium"
-                    style={{ color: selected ? colors.onAccent : colors.ink }}
+                    style={{ color: selected && !lens ? colors.onAccent : colors.ink }}
                   >
                     {option.label}
                   </AppText>
                   {selected ? (
-                    <Ionicons name="checkmark" size={iconSize.sm} color={colors.onAccent} />
+                    <Ionicons
+                      name="checkmark"
+                      size={iconSize.sm}
+                      color={lens ? colors.ink : colors.onAccent}
+                    />
                   ) : null}
                 </Pressable>
               );

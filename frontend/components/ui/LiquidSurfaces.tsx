@@ -1,5 +1,5 @@
 import { StyleSheet, View, processColor } from "react-native";
-import { useTabGlassTag } from "@/components/ui/TabBlurTarget";
+import { useBackdropGlassTag, useTabGlassTag } from "@/components/ui/TabBlurTarget";
 import { bandGlassOver, bandTintOver, withAlpha } from "@/constants/theme";
 import { useLiquidGlassSetting } from "@/lib/liquid-glass";
 import { LiquidGlass, liquidGlassAvailable } from "@/modules/liquid-glass/src";
@@ -50,6 +50,8 @@ const LENS = {
   lensHeight: 8,
   lensAmount: 12,
   shade: 0.36,
+  /** The shade of a lens that is part of the page (see GlassLens). */
+  pageShade: 0.06,
   innerShadow: 6,
   shadow: 0.6,
 };
@@ -159,35 +161,73 @@ export function HeaderPane() {
 }
 
 /**
+ * What a lens button is:
+ *  - clear: soft, outlined and icon buttons;
+ *  - accent: the main action, glass with the theme colour in it (like the
+ *    nav bar's + button);
+ *  - danger: a delete-type action, glass with red in it.
+ */
+export type LensTone = "clear" | "accent" | "danger";
+
+/**
+ * How much of the theme colour an accent lens has: more than the + button's
+ * (which stands out by its size and place), so a main action still stands out
+ * from the clear lenses around it.
+ */
+const ACCENT_LENS_TINT = 0.45;
+const DANGER_LENS_TINT = "rgba(240, 113, 120, 0.24)";
+
+/**
  * The lens look behind a control. Put it first inside the control; the
  * control's own background stays as the look where there is no liquid glass.
- * `tint` is a colour laid over the lens (a selected or warning state).
- * `evenRim` makes the rim light the same all the way round, instead of lit
- * from one side.
+ * `tone` gives it the theme colour or red; `tint` is any other colour laid
+ * over the lens (a selected or warning state). `evenRim` makes the rim light
+ * the same all the way round, instead of lit from one side.
+ *
+ * On a sheet, a menu, a dock or the page header it shows the page behind. A
+ * control that is part of the page shows the page's background instead (the
+ * page cannot be drawn inside itself).
  */
 export function GlassLens({
   radius = 999,
+  tone = "clear",
   tint,
   evenRim = false,
 }: {
   radius?: number;
+  tone?: LensTone;
   tint?: string;
   evenRim?: boolean;
 }) {
   const liquid = useGlassThemeLiquid();
+  const { colors } = useTheme();
   const tag = useTabGlassTag();
+  const backdropTag = useBackdropGlassTag();
   if (!liquid || !LiquidGlass) return null;
+  const color =
+    tint ??
+    (tone === "accent"
+      ? withAlpha(colors.accent, ACCENT_LENS_TINT)
+      : tone === "danger"
+        ? DANGER_LENS_TINT
+        : undefined);
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <LiquidGlass
         targetTag={tag}
+        fallbackTargetTag={backdropTag}
+        // A control that is part of the page shows only the page's background:
+        // the card it sits on is added back as a light wash, and it is shaded
+        // much less, or it would read as a dark hole in the card.
+        fallbackShadeOpacity={LENS.pageShade}
+        fallbackTintColor={processColor(colors.paper) as number}
         cornerRadius={radius}
         blurRadius={LENS.blur}
         refractionHeight={LENS.lensHeight}
         refractionAmount={LENS.lensAmount}
         dispersion={1}
-        tintColor={tint ? (processColor(tint) as number) : undefined}
+        tintColor={color ? (processColor(color) as number) : undefined}
         shadeOpacity={LENS.shade}
         highlightOpacity={1}
         highlightEven={evenRim}

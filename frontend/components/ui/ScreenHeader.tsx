@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { usePinnedHeaderMode } from "@/components/ui/PinnedHeader";
 import { TabFadeView } from "@/components/ui/TabTransition";
@@ -55,6 +56,8 @@ export function ScreenHeader({
   const band = glass ? "" : scheme === "dark" ? "bg-cove-deep" : "bg-cove-accent";
   const headerFg = scheme === "dark" ? colors.ink : colors.onAccent;
   const backAction = headerActionStyle(scheme, colors);
+  // Glass theme with liquid glass: the header's round buttons are clear lenses.
+  const lens = useGlassThemeLiquid();
   const padTop = (compact ? spacing.lg : spacing.xl) + insets.top;
   const padBottom = compact ? spacing.lg : 28;
   const split = Boolean(splitJoin);
@@ -127,12 +130,13 @@ export function ScreenHeader({
               accessibilityRole="button"
               accessibilityLabel={t("back")}
               className="h-10 w-10 items-center justify-center rounded-full active:opacity-80"
-              style={{ backgroundColor: backAction.backgroundColor }}
+              style={{ backgroundColor: lens ? "transparent" : backAction.backgroundColor }}
             >
+              <GlassLens />
               <Ionicons
                 name={isRTL ? "chevron-forward" : "chevron-back"}
                 size={iconSize.sm}
-                color={backAction.color}
+                color={lens ? colors.ink : backAction.color}
               />
             </Pressable>
           ) : null}

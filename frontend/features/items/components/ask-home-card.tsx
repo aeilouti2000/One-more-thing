@@ -3,6 +3,7 @@ import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { ToastMessage } from "@/components/ui/ToastMessage";
 import { firstName } from "@/features/items/api/shop-locks";
@@ -31,6 +32,7 @@ type AskHomeCardProps = {
 export function AskHomeCard({ ask, asking, error, onAsk }: AskHomeCardProps) {
   const { t, isRTL } = useI18n();
   const { colors, glass, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const motionOff = useMotionOff();
   const { offline } = useNeedsInternet();
   const [open, setOpen] = useState<boolean | null>(null);
@@ -103,21 +105,27 @@ export function AskHomeCard({ ask, asking, error, onAsk }: AskHomeCardProps) {
               className="h-12 w-12 items-center justify-center rounded-full"
               style={{
                 // Glass lightens accentText for text; a button keeps the accent itself.
-                backgroundColor: glass ? colors.accent : colors.accentText,
-                shadowColor: colors.accentText,
-                shadowOpacity: scheme === "dark" ? 0.45 : 0.35,
-                shadowRadius: 10,
-                shadowOffset: { width: 0, height: 4 },
-                elevation: 4,
+                backgroundColor: lens ? "transparent" : glass ? colors.accent : colors.accentText,
+                // The lens casts its own shadow.
+                ...(lens
+                  ? null
+                  : {
+                      shadowColor: colors.accentText,
+                      shadowOpacity: scheme === "dark" ? 0.45 : 0.35,
+                      shadowRadius: 10,
+                      shadowOffset: { width: 0, height: 4 },
+                      elevation: 4,
+                    }),
               }}
             >
+              <GlassLens tone="accent" />
               {asking ? (
-                <ActivityIndicator color={colors.onAccent} />
+                <ActivityIndicator color={lens ? colors.ink : colors.onAccent} />
               ) : (
                 <Ionicons
                   name="send"
                   size={20}
-                  color={colors.onAccent}
+                  color={lens ? colors.ink : colors.onAccent}
                   // Points the way text reads; nudged right so it looks centred.
                   style={{ transform: [{ scaleX: isRTL ? -1 : 1 }, { translateX: 1.5 }] }}
                 />

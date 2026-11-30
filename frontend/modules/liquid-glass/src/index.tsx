@@ -47,6 +47,16 @@ export type LiquidGlassProps = ViewProps &
   GlassLook & {
     /** The page shown through the glass: the native tag of a LiquidGlassTarget. */
     targetTag?: number | null;
+    /**
+     * Shown instead when this surface sits inside `targetTag`'s page (a
+     * button that is part of the page): another target, such as one holding
+     * only the page's background.
+     */
+    fallbackTargetTag?: number | null;
+    /** While showing the fallback page: the dark layer to use instead of `shadeOpacity`. */
+    fallbackShadeOpacity?: number;
+    /** While showing the fallback page: a colour laid over the tint (from `processColor`). */
+    fallbackTintColor?: number;
     /** Corner radius in dp. Half the height or more makes a capsule. */
     cornerRadius?: number;
     /** Colour strength of the page behind. 1 leaves it alone; the default is 1.5. */

@@ -34,10 +34,17 @@ class LiquidGlassModule : Module() {
       Name("LiquidGlassView")
 
       Prop("targetTag") { view: LiquidGlassView, tag: Int? -> view.setTargetTag(tag) }
+      Prop("fallbackTargetTag") { view: LiquidGlassView, tag: Int? -> view.setFallbackTargetTag(tag) }
       Prop("cornerRadius") { view: LiquidGlassView, value: Float? -> view.setCornerRadius(value ?: 0f) }
       Prop("saturation") { view: LiquidGlassView, value: Float? -> view.setSaturation(value ?: 1.5f) }
       Prop("dispersion") { view: LiquidGlassView, value: Float? -> view.setDispersion(value ?: 0f) }
       Prop("tintColor") { view: LiquidGlassView, color: Int? -> view.setTintColor(color ?: 0) }
+      Prop("fallbackTintColor") { view: LiquidGlassView, color: Int? ->
+        view.setFallbackTintColor(color ?: 0)
+      }
+      Prop("fallbackShadeOpacity") { view: LiquidGlassView, value: Float? ->
+        view.setFallbackShadeOpacity(value)
+      }
 
       // The resting look.
       Prop("blurRadius") { view: LiquidGlassView, value: Float? ->

@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { FloatedCard, FloatedCardActions, FloatedCardHeader } from "@/components/ui/FloatedCard";
@@ -231,6 +232,7 @@ export function PhotoSourceSheet({
 }) {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const dark = scheme === "dark";
   const option = (label: string, icon: keyof typeof Ionicons.glyphMap, onPress: () => void, tone: "primary" | "plain" | "danger") => {
     const background =
@@ -244,7 +246,7 @@ export function PhotoSourceSheet({
             ? withAlpha(colors.white, 0.08)
             : "#F4F5F7";
     const color =
-      tone === "primary" ? colors.onAccent : tone === "danger" ? (dark ? "#F4A3A8" : "#C2414A") : colors.ink;
+      tone === "primary" ? (lens ? colors.ink : colors.onAccent) : tone === "danger" ? (dark ? "#F4A3A8" : "#C2414A") : colors.ink;
     return (
       <Pressable
         onPress={onPress}
@@ -258,9 +260,13 @@ export function PhotoSourceSheet({
           gap: 8,
           paddingVertical: 12,
           borderRadius: floatedControlRadius,
-          backgroundColor: background,
+          backgroundColor: lens ? "transparent" : background,
         }}
       >
+        <GlassLens
+          radius={floatedControlRadius}
+          tone={tone === "primary" ? "accent" : tone === "danger" ? "danger" : "clear"}
+        />
         <Ionicons name={icon} size={18} color={color} />
         <AppText className="text-sm font-semibold" style={{ color }}>
           {label}
@@ -317,6 +323,7 @@ export function ItemPhotoField({
 }) {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
   const dark = scheme === "dark";
 
   if (!uri) {
@@ -358,8 +365,9 @@ export function ItemPhotoField({
         accessibilityLabel={t("itemPhotoChange")}
         hitSlop={6}
         className={`h-9 flex-row items-center gap-1 rounded-full px-3 ${uploading ? "opacity-50" : "active:opacity-75"}`}
-        style={{ backgroundColor: withAlpha(colors.accentText, dark ? 0.18 : 0.12) }}
+        style={{ backgroundColor: lens ? "transparent" : withAlpha(colors.accentText, dark ? 0.18 : 0.12) }}
       >
+        <GlassLens />
         <Ionicons name="camera-outline" size={16} color={colors.accentText} />
         <AppText className="text-[13px] font-semibold text-cove-accent-text">{t("itemPhotoChange")}</AppText>
       </Pressable>

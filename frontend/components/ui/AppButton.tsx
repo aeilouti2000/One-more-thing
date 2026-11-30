@@ -8,6 +8,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { AppText } from "@/components/ui/AppText";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { withAlpha } from "@/constants/theme";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -50,6 +51,7 @@ export function AppButton({
   labelStyle,
 }: AppButtonProps) {
   const { colors, glass, scheme } = useTheme();
+  const lens = useGlassThemeLiquid() && variant !== "ghost";
   const dark = scheme === "dark";
   const inactive = disabled && !loading;
   const neutral = dark ? withAlpha(colors.white, 0.06) : withAlpha("#12141A", 0.05);
@@ -70,10 +72,20 @@ export function AppButton({
   const tint = inactive
     ? withAlpha(colors.muted, 0.8)
     : variant === "primary"
-      ? (fill?.label ?? colors.onAccent)
+      ? lens && !fill
+        ? colors.ink
+        : (fill?.label ?? colors.onAccent)
       : variant === "danger"
         ? DANGER
         : colors.accentText;
+
+  const lensTone = inactive
+    ? "clear"
+    : variant === "primary"
+      ? "accent"
+      : variant === "danger"
+        ? "danger"
+        : "clear";
 
   return (
     <Pressable
@@ -97,9 +109,14 @@ export function AppButton({
             justifyContent: "center",
             gap: 8,
           },
-          surface,
+          // Glass theme: a lens, with the theme colour in the main action and
+          // red in a delete. A colour being previewed (`fill`) stays solid.
+          lens && !fill ? { backgroundColor: "transparent" } : surface,
         ]}
       >
+        {lens && !fill ? (
+          <GlassLens radius={compact ? 12 : 16} tone={lensTone} />
+        ) : null}
         {loading ? (
           <ActivityIndicator color={tint} />
         ) : (

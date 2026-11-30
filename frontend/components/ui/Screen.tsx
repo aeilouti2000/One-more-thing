@@ -45,7 +45,11 @@ import {
   type PinnedHeaderMode,
 } from "@/components/ui/PinnedHeader";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { PageGlassScope, TabBlurSurface } from "@/components/ui/TabBlurTarget";
+import {
+  BackdropGlassScope,
+  PageGlassScope,
+  TabBlurSurface,
+} from "@/components/ui/TabBlurTarget";
 import { TabFadeBody } from "@/components/ui/TabTransition";
 import { spacing, tabBar } from "@/constants/theme";
 import { useWideLayout } from "@/hooks/use-wide-layout";
@@ -245,6 +249,8 @@ export function Screen({
   const pinnedRef = useRef<ViewHandle>(null);
   const [pinnedHeight, setPinnedHeight] = useState(0);
   const [glassTag, setGlassTag] = useState<number | null>(null);
+  // The background alone, for glass buttons that are part of the page.
+  const [backdropTag, setBackdropTag] = useState<number | null>(null);
   const notePinnedHeight = useCallback((height: number) => {
     if (height > 0) setPinnedHeight((last) => (Math.abs(last - height) < 0.5 ? last : height));
   }, []);
@@ -590,7 +596,7 @@ export function Screen({
       style={{ backgroundColor: colors.ice }}
       edges={safeTop && !top ? ["top"] : []}
     >
-      <GlassBackdrop />
+      <GlassBackdrop onGlassTag={setBackdropTag} />
       {bandHeader ? (
         <View style={styles.bandHeader}>
           <PinnedHeaderProvider value="band">{bandHeader}</PinnedHeaderProvider>
@@ -710,17 +716,25 @@ export function Screen({
     </>
   );
 
+  // Glass on this page always shows this page, also while it fades out and
+  // another page already has the focus: a button that is part of the page is
+  // then turned down by its own page and shows the background instead, rather
+  // than the incoming page.
   return (
-    <View style={{ flex: 1 }}>
-      <TabBlurSurface onGlassTag={setGlassTag}>
-        <PinnedHeaderRoomProvider
-          value={pinnedInset === null ? null : { space: pinnedInset, refreshOffset }}
-        >
-          {body}
-        </PinnedHeaderRoomProvider>
-      </TabBlurSurface>
-      {overlay}
-    </View>
+    <PageGlassScope tag={glassTag}>
+      <BackdropGlassScope tag={backdropTag}>
+        <View style={{ flex: 1 }}>
+          <TabBlurSurface onGlassTag={setGlassTag}>
+            <PinnedHeaderRoomProvider
+              value={pinnedInset === null ? null : { space: pinnedInset, refreshOffset }}
+            >
+              {body}
+            </PinnedHeaderRoomProvider>
+          </TabBlurSurface>
+          {overlay}
+        </View>
+      </BackdropGlassScope>
+    </PageGlassScope>
   );
 }
 
