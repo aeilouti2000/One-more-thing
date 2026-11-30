@@ -86,6 +86,7 @@ import {
   tripProgress,
   type TripSummary,
 } from "@/features/items/utils/trip-helpers";
+import { rememberedPriceLabel } from "@/features/items/utils/price-label";
 import {
   clearStoredTrip,
   holdTipSeen,
@@ -275,12 +276,8 @@ function TripBody() {
       if (!costsEnabled) return null;
       const price = rememberedPrice(prices, item.name, item);
       if (!price) return null;
-      // Several pieces: say what one cost, which is what was remembered.
-      const amount =
-        price.each !== null && price.each !== price.cost
-          ? t("priceEach", { price: formatMoney(price.each, currency) })
-          : formatMoney(price.cost, currency);
-      return t("lastTimePrice", { price: amount });
+      // Say the rate that was remembered: one piece, a kilo or a litre.
+      return t("lastTimePrice", { price: rememberedPriceLabel(price, currency, t) });
     },
     [costsEnabled, currency, prices, t],
   );

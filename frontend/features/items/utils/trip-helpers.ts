@@ -3,6 +3,7 @@ import {
   normalizeName,
   priceFor,
   type PricedLine,
+  type RememberedPrice,
   type PriceTarget,
 } from "@/features/items/utils/insights";
 import type { Purchase } from "@/features/items/types/purchase";
@@ -52,14 +53,15 @@ export function lastPrices(purchases: Purchase[]): Map<string, PricedLine> {
 }
 
 /**
- * The remembered price for a line: pieces and packs are priced for the line's
- * quantity, anything else keeps the whole price it was last bought at.
+ * The remembered price for a line: pieces, packs, weights and volumes are
+ * priced for the line's quantity; custom units keep the whole price; a unit
+ * that doesn't fit the remembered one gets null.
  */
 export function rememberedPrice(
   prices: Map<string, PricedLine>,
   name: string,
   target?: PriceTarget,
-): { cost: number; each: number | null } | null {
+): RememberedPrice | null {
   const last = prices.get(normalizeName(name));
   return last ? priceFor(last, target) : null;
 }

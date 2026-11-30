@@ -21,13 +21,24 @@ function hasCost(item: Purchase): item is Purchase & { cost: number } {
 
 /** Plain pieces (no unit) and packs are counted; kg, ml and custom units are not. */
 export function isCountableUnit(unit: string | null | undefined) {
-  const key = (unit ?? "").trim().toLowerCase();
+  const key = unitKey(unit);
   return key === "" || key === "pack";
 }
 
-function sameUnit(a: string | null | undefined, b: string | null | undefined) {
-  return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+function unitKey(unit: string | null | undefined) {
+  return (unit ?? "").trim().toLowerCase();
 }
+
+/** Weights and volumes in their base unit (g, ml); the rate is shown per kg or per L. */
+const MEASURES: Record<string, { group: "weight" | "volume"; factor: number }> = {
+  g: { group: "weight", factor: 1 },
+  kg: { group: "weight", factor: 1000 },
+  ml: { group: "volume", factor: 1 },
+  l: { group: "volume", factor: 1000 },
+};
+
+/** The unit a rate is shown in: one piece or pack, a kilo, or a litre. */
+export type RateUnit = "each" | "kg" | "L";
 
 function roundMoney(value: number) {
   return Math.round(value * 1000) / 1000;
@@ -36,26 +47,45 @@ function roundMoney(value: number) {
 /** A priced purchase: what was paid for the whole line, and how much of it. */
 export type PricedLine = { cost: number; quantity: number; unit?: string | null };
 export type PriceTarget = { quantity: number; unit?: string | null };
+/** `each` is the rate per `per` (one piece or pack, a kilo, a litre), else null. */
+export type RememberedPrice = { cost: number; each: number | null; per: RateUnit | null };
+
+/** The price of one piece or pack, one kilo or one litre; null for custom units. */
+export function unitRate(last: PricedLine): { each: number; per: RateUnit } | null {
+  if (!(last.quantity > 0)) return null;
+  const measure = MEASURES[unitKey(last.unit)];
+  if (measure) {
+    const perBase = last.cost / (last.quantity * measure.factor);
+    return { each: roundMoney(perBase * 1000), per: measure.group === "weight" ? "kg" : "L" };
+  }
+  return isCountableUnit(last.unit) ? { each: roundMoney(last.cost / last.quantity), per: "each" } : null;
+}
 
 /**
- * What a remembered purchase suggests for a new line. Counted units (pieces,
- * packs) go by the price of one, so 3 for JD 3 suggests JD 5 for 5. Anything
- * measured (kg, ml, custom units) keeps the whole price it was bought at.
- * `each` is the price of one when it was used, else null.
+ * What a remembered purchase suggests for a new line. Pieces and packs go by
+ * the price of one, so 3 for JD 3 suggests JD 5 for 5. Weights and volumes go
+ * by the rate, so 250 g for JD 1.5 suggests JD 3 for 500 g or JD 6 for 1 kg.
+ * Custom units keep the whole price when the unit is the same. A line in a
+ * unit that doesn't fit the remembered one (pieces vs kg) gets no price.
  */
-export function priceFor(last: PricedLine, target?: PriceTarget): { cost: number; each: number | null } {
-  const scales =
-    target !== undefined &&
-    isCountableUnit(last.unit) &&
-    sameUnit(last.unit, target.unit) &&
-    last.quantity > 0 &&
-    target.quantity > 0;
-  if (!scales) return { cost: last.cost, each: null };
-  const each = last.cost / last.quantity;
-  return {
-    cost: target.quantity === last.quantity ? last.cost : roundMoney(each * target.quantity),
-    each: roundMoney(each),
-  };
+export function priceFor(last: PricedLine, target?: PriceTarget): RememberedPrice | null {
+  if (target === undefined) return { cost: last.cost, each: null, per: null };
+  const from = unitKey(last.unit);
+  const to = unitKey(target.unit);
+  const a = MEASURES[from];
+  const b = MEASURES[to];
+  const fits = a && b ? a.group === b.group : from === to;
+  if (!fits) return null;
+  const rate = unitRate(last);
+  if (!rate || !(target.quantity > 0)) return { cost: last.cost, each: null, per: null };
+  const sameLine = from === to && target.quantity === last.quantity;
+  const targetBase = target.quantity * (b?.factor ?? 1);
+  const cost = sameLine
+    ? last.cost
+    : a
+      ? roundMoney((last.cost / (last.quantity * a.factor)) * targetBase)
+      : roundMoney((last.cost / last.quantity) * target.quantity);
+  return { cost, ...rate };
 }
 
 /** Does the name match what was typed, at the start of any word first. */
@@ -72,8 +102,12 @@ export type ItemSuggestion = {
   name: string;
   category: string;
   unit?: string;
-  /** What it cost the last time a price was entered: for one piece or pack, else the whole line. */
+  /**
+   * What it cost the last time a price was entered: for one piece or pack, a
+   * kilo or a litre (see `lastPer`), else the whole line.
+   */
   lastCost: number | null;
+  lastPer: RateUnit | null;
   lastBoughtAt: string;
 };
 
@@ -89,7 +123,10 @@ export function suggestItems(
   const q = normalizeName(query);
   if (!q) return [];
   const excluded = new Set([...(options?.exclude ?? [])].map(normalizeName));
-  const byName = new Map<string, { item: Purchase; rank: number; cost: number | null; costAt: number }>();
+  const byName = new Map<
+    string,
+    { item: Purchase; rank: number; cost: number | null; per: RateUnit | null; costAt: number }
+  >();
 
   for (const item of purchases) {
     if (item.status !== "bought") continue;
@@ -99,11 +136,13 @@ export function suggestItems(
     if (rank === 0) continue;
     const at = boughtMs(item);
     const current = byName.get(key);
-    const entry = current ?? { item, rank, cost: null, costAt: -1 };
+    const entry = current ?? { item, rank, cost: null, per: null, costAt: -1 };
     if (at > boughtMs(entry.item)) entry.item = item;
     if (hasCost(item) && at > entry.costAt) {
-      // Picking a suggestion adds one, so show the price of one.
-      entry.cost = priceFor(item, { quantity: 1, unit: item.unit }).cost;
+      // Show the price of one piece, a kilo or a litre; custom units the whole line.
+      const rate = unitRate(item);
+      entry.cost = rate?.each ?? item.cost;
+      entry.per = rate?.per ?? null;
       entry.costAt = at;
     }
     byName.set(key, entry);
@@ -112,25 +151,27 @@ export function suggestItems(
   return [...byName.values()]
     .sort((a, b) => b.rank - a.rank || boughtMs(b.item) - boughtMs(a.item))
     .slice(0, options?.limit ?? 4)
-    .map(({ item, cost }) => ({
+    .map(({ item, cost, per }) => ({
       name: item.name.trim(),
       category: item.category,
       unit: item.unit,
       lastCost: cost,
+      lastPer: per,
       lastBoughtAt: item.boughtAt ?? item.createdAt,
     }));
 }
 
 /**
  * What this item cost the last time it was bought with a price. With a target
- * line, pieces and packs are priced for its quantity (see priceFor).
+ * line, it is priced for that line's quantity and unit (see priceFor), and a
+ * line whose unit doesn't fit the remembered one gets nothing.
  */
 export function lastPrice(
   purchases: Purchase[],
   name: string,
   excludeId?: string,
   target?: PriceTarget,
-): { cost: number; each: number | null; boughtAt: string } | null {
+): (RememberedPrice & { boughtAt: string }) | null {
   const key = normalizeName(name);
   if (!key) return null;
   let best: (Purchase & { cost: number }) | null = null;
@@ -139,7 +180,9 @@ export function lastPrice(
     if (item.cost <= 0 || normalizeName(item.name) !== key) continue;
     if (!best || boughtMs(item) > boughtMs(best)) best = item;
   }
-  return best ? { ...priceFor(best, target), boughtAt: best.boughtAt ?? best.createdAt } : null;
+  if (!best) return null;
+  const price = priceFor(best, target);
+  return price ? { ...price, boughtAt: best.boughtAt ?? best.createdAt } : null;
 }
 
 /** Bought items of one calendar month ("2026-11"); an invoice stays whole. */

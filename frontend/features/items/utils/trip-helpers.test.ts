@@ -64,13 +64,15 @@ test("last price is the newest priced purchase of that name", () => {
   assert.equal(priceOf(prices, "Eggs"), null);
 });
 
-test("a trip prices pieces by the line's quantity, measured items as bought", () => {
+test("a trip prices pieces and measured items by the line's quantity", () => {
   const prices = lastPrices([
     bought("eggs", "2026-11-01T10:00:00Z", { name: "Eggs", cost: 3, quantity: 3 }),
     bought("milk", "2026-11-01T10:00:00Z", { name: "Milk", cost: 2, quantity: 500, unit: "ml" }),
   ]);
   assert.equal(priceOf(prices, "Eggs", { quantity: 5 }), 5);
-  assert.equal(priceOf(prices, "Milk", { quantity: 250, unit: "ml" }), 2);
+  assert.equal(priceOf(prices, "Milk", { quantity: 250, unit: "ml" }), 1);
+  assert.equal(priceOf(prices, "Milk", { quantity: 1, unit: "L" }), 4);
+  assert.equal(priceOf(prices, "Milk", { quantity: 1 }), null);
 });
 
 test("a trip's done items are this list's purchases since the trip started", () => {

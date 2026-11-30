@@ -67,6 +67,7 @@ test("remembers the last price by name", () => {
   assert.deepEqual(lastPrice(purchases, " milk"), {
     cost: 2.5,
     each: null,
+    per: null,
     boughtAt: "2026-11-01T10:00:00Z",
   });
   assert.equal(lastPrice(purchases, "Bread"), null);
@@ -75,25 +76,44 @@ test("remembers the last price by name", () => {
 
 test("pieces and packs are remembered by the price of one", () => {
   // 3 pieces for 3 → 1 each, so 5 pieces suggest 5.
-  assert.deepEqual(priceFor({ cost: 3, quantity: 3 }, { quantity: 5 }), { cost: 5, each: 1 });
+  assert.deepEqual(priceFor({ cost: 3, quantity: 3 }, { quantity: 5 }), { cost: 5, each: 1, per: "each" });
   assert.deepEqual(priceFor({ cost: 5, quantity: 2, unit: "pack" }, { quantity: 1, unit: "pack" }), {
     cost: 2.5,
     each: 2.5,
+    per: "each",
   });
   // The same quantity gives back exactly what was paid (no rounding drift).
-  assert.equal(priceFor({ cost: 1, quantity: 3 }, { quantity: 3 }).cost, 1);
-  assert.equal(priceFor({ cost: 1, quantity: 3 }, { quantity: 1 }).cost, 0.333);
+  assert.equal(priceFor({ cost: 1, quantity: 3 }, { quantity: 3 })?.cost, 1);
+  assert.equal(priceFor({ cost: 1, quantity: 3 }, { quantity: 1 })?.cost, 0.333);
 });
 
-test("measured and custom units keep the whole price", () => {
-  for (const unit of ["ml", "g", "kg", "L", "bottle"]) {
-    assert.deepEqual(priceFor({ cost: 2, quantity: 500, unit }, { quantity: 250, unit }), {
-      cost: 2,
-      each: null,
-    });
-  }
-  // A different unit than last time: nothing to scale by.
-  assert.equal(priceFor({ cost: 3, quantity: 3 }, { quantity: 2, unit: "pack" }).cost, 3);
+test("weights and volumes are priced by the rate, across kg and g, L and ml", () => {
+  // 250 g for 1.5 is 6 a kilo.
+  const mince = { cost: 1.5, quantity: 250, unit: "g" };
+  assert.deepEqual(priceFor(mince, { quantity: 500, unit: "g" }), { cost: 3, each: 6, per: "kg" });
+  assert.deepEqual(priceFor(mince, { quantity: 1.5, unit: "kg" }), { cost: 9, each: 6, per: "kg" });
+  assert.deepEqual(priceFor(mince, { quantity: 250, unit: "g" }), { cost: 1.5, each: 6, per: "kg" });
+  assert.equal(priceFor({ cost: 6, quantity: 2, unit: "kg" }, { quantity: 750, unit: "g" })?.cost, 2.25);
+  // 500 ml for 2 is 4 a litre; "l" and "L" are the same.
+  const milk = { cost: 2, quantity: 500, unit: "ml" };
+  assert.deepEqual(priceFor(milk, { quantity: 250, unit: "ml" }), { cost: 1, each: 4, per: "L" });
+  assert.deepEqual(priceFor(milk, { quantity: 2, unit: "L" }), { cost: 8, each: 4, per: "L" });
+  assert.equal(priceFor({ cost: 3, quantity: 1, unit: "l" }, { quantity: 1, unit: "L" })?.cost, 3);
+});
+
+test("a unit that doesn't fit last time's gets no price", () => {
+  assert.equal(priceFor({ cost: 3, quantity: 3 }, { quantity: 2, unit: "pack" }), null);
+  assert.equal(priceFor({ cost: 3, quantity: 1, unit: "kg" }, { quantity: 2 }), null);
+  assert.equal(priceFor({ cost: 3, quantity: 1, unit: "kg" }, { quantity: 1, unit: "L" }), null);
+  assert.equal(priceFor({ cost: 3, quantity: 1, unit: "bottle" }, { quantity: 1, unit: "kg" }), null);
+});
+
+test("custom units keep the whole price when the unit is the same", () => {
+  assert.deepEqual(priceFor({ cost: 2, quantity: 3, unit: "bottle" }, { quantity: 6, unit: "Bottle" }), {
+    cost: 2,
+    each: null,
+    per: null,
+  });
   assert.equal(isCountableUnit(""), true);
   assert.equal(isCountableUnit("pack"), true);
   assert.equal(isCountableUnit("kg"), false);
@@ -106,10 +126,16 @@ test("suggestions and the cost sheet use the price of one piece", () => {
   assert.deepEqual(lastPrice(purchases, "Eggs", undefined, { quantity: 5 }), {
     cost: 5,
     each: 1,
+    per: "each",
     boughtAt: "2026-11-01T10:00:00Z",
   });
   const milk = [item("Milk", "2026-11-01T10:00:00Z", { cost: 2, quantity: 500, unit: "ml" })];
-  assert.equal(suggestItems(milk, "mi")[0].lastCost, 2);
+  assert.equal(suggestItems(milk, "mi")[0].lastCost, 4);
+  assert.equal(suggestItems(milk, "mi")[0].lastPer, "L");
+  const soap = [item("Soap", "2026-11-01T10:00:00Z", { cost: 2, quantity: 3, unit: "bottle" })];
+  assert.equal(suggestItems(soap, "so")[0].lastCost, 2);
+  assert.equal(suggestItems(soap, "so")[0].lastPer, null);
+  assert.equal(lastPrice(milk, "Milk", undefined, { quantity: 2, unit: "kg" }), null);
 });
 
 test("month summary matches History's total and splits by category", () => {
