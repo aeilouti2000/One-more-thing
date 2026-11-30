@@ -5,6 +5,7 @@ import {
   type PricedLine,
   type RememberedPrice,
   type PriceTarget,
+  unitFamily,
 } from "@/features/items/utils/insights";
 import type { Purchase } from "@/features/items/types/purchase";
 
@@ -35,35 +36,53 @@ export function savedShopNames(purchases: Purchase[], query = "", limit = 6): st
     .map(([, entry]) => entry.name);
 }
 
-/** Last priced purchase of each item name (normalized). */
+/** Key of the newest price for a name in one unit family (see unitFamily). */
+function familyKey(name: string, family: string) {
+  return `${name}\u0001${family}`;
+}
+
+/**
+ * Last priced purchase of each item name (normalized), under the name. Also
+ * the newest one in each unit family, under familyKey, so a line can still be
+ * priced when the newest purchase was in a unit that doesn't fit it.
+ */
 export function lastPrices(purchases: Purchase[]): Map<string, PricedLine> {
   const best = new Map<string, { line: PricedLine; at: number }>();
+  const keep = (key: string, line: PricedLine, at: number) => {
+    const seen = best.get(key);
+    if (!seen || at > seen.at) best.set(key, { line, at });
+  };
   for (const item of purchases) {
     if (item.status !== "bought") continue;
     if (typeof item.cost !== "number" || !Number.isFinite(item.cost) || item.cost <= 0) continue;
     const key = normalizeName(item.name);
     if (!key) continue;
     const at = boughtMs(item);
-    const seen = best.get(key);
-    if (!seen || at > seen.at) {
-      best.set(key, { line: { cost: item.cost, quantity: item.quantity, unit: item.unit }, at });
-    }
+    const line = { cost: item.cost, quantity: item.quantity, unit: item.unit };
+    keep(key, line, at);
+    keep(familyKey(key, unitFamily(item.unit)), line, at);
   }
   return new Map([...best.entries()].map(([key, entry]) => [key, entry.line]));
 }
 
 /**
  * The remembered price for a line: pieces, packs, weights and volumes are
- * priced for the line's quantity; custom units keep the whole price; a unit
- * that doesn't fit the remembered one gets null.
+ * priced for the line's quantity; custom units keep the whole price. When the
+ * newest price is in a unit that doesn't fit, the newest one that fits is
+ * used; null when there is none.
  */
 export function rememberedPrice(
   prices: Map<string, PricedLine>,
   name: string,
   target?: PriceTarget,
 ): RememberedPrice | null {
-  const last = prices.get(normalizeName(name));
-  return last ? priceFor(last, target) : null;
+  const key = normalizeName(name);
+  const last = prices.get(key);
+  if (!last) return null;
+  const price = priceFor(last, target);
+  if (price || !target) return price;
+  const fitting = prices.get(familyKey(key, unitFamily(target.unit)));
+  return fitting ? priceFor(fitting, target) : null;
 }
 
 export function priceOf(

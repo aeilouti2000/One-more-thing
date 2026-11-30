@@ -75,6 +75,16 @@ test("a trip prices pieces and measured items by the line's quantity", () => {
   assert.equal(priceOf(prices, "Milk", { quantity: 1 }), null);
 });
 
+test("a trip falls back to the newest price whose unit fits the line", () => {
+  const prices = lastPrices([
+    bought("t1", "2026-11-01T10:00:00Z", { name: "Tomatoes", cost: 1.2, quantity: 1, unit: "kg" }),
+    bought("t2", "2026-11-08T10:00:00Z", { name: "Tomatoes", cost: 0.9, quantity: 3 }),
+  ]);
+  assert.equal(priceOf(prices, "Tomatoes", { quantity: 2, unit: "kg" }), 2.4);
+  assert.equal(priceOf(prices, "Tomatoes", { quantity: 2 }), 0.6);
+  assert.equal(priceOf(prices, "Tomatoes", { quantity: 1, unit: "L" }), null);
+});
+
 test("a trip's done items are this list's purchases since the trip started", () => {
   const start = new Date("2026-11-14T10:00:00Z").getTime();
   const done = tripDoneItems(

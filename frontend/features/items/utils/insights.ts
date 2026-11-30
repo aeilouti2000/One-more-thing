@@ -37,6 +37,15 @@ const MEASURES: Record<string, { group: "weight" | "volume"; factor: number }> =
   l: { group: "volume", factor: 1000 },
 };
 
+/**
+ * Units that can be priced from each other: any weight, any volume, or else
+ * exactly the same unit (pieces, packs, a custom unit).
+ */
+export function unitFamily(unit: string | null | undefined) {
+  const key = unitKey(unit);
+  return MEASURES[key]?.group ?? `unit:${key}`;
+}
+
 /** The unit a rate is shown in: one piece or pack, a kilo, or a litre. */
 export type RateUnit = "each" | "kg" | "L";
 
@@ -174,10 +183,14 @@ export function lastPrice(
 ): (RememberedPrice & { boughtAt: string }) | null {
   const key = normalizeName(name);
   if (!key) return null;
+  // With a target, only a purchase in a unit that fits it can price it: the
+  // newest such one, even if a newer purchase was in another unit.
+  const family = target ? unitFamily(target.unit) : null;
   let best: (Purchase & { cost: number }) | null = null;
   for (const item of purchases) {
     if (item.status !== "bought" || item.id === excludeId || !hasCost(item)) continue;
     if (item.cost <= 0 || normalizeName(item.name) !== key) continue;
+    if (family !== null && unitFamily(item.unit) !== family) continue;
     if (!best || boughtMs(item) > boughtMs(best)) best = item;
   }
   if (!best) return null;

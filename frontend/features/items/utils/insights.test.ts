@@ -138,6 +138,24 @@ test("suggestions and the cost sheet use the price of one piece", () => {
   assert.equal(lastPrice(milk, "Milk", undefined, { quantity: 2, unit: "kg" }), null);
 });
 
+test("a newer purchase in another unit doesn't hide an older price that fits", () => {
+  const tomatoes = [
+    item("Tomatoes", "2026-11-01T10:00:00Z", { cost: 1.2, quantity: 1, unit: "kg" }),
+    item("Tomatoes", "2026-11-08T10:00:00Z", { cost: 0.9, quantity: 3 }),
+  ];
+  assert.deepEqual(lastPrice(tomatoes, "Tomatoes", undefined, { quantity: 2, unit: "kg" }), {
+    cost: 2.4,
+    each: 1.2,
+    per: "kg",
+    boughtAt: "2026-11-01T10:00:00Z",
+  });
+  assert.equal(lastPrice(tomatoes, "Tomatoes", undefined, { quantity: 500, unit: "g" })?.cost, 0.6);
+  assert.equal(lastPrice(tomatoes, "Tomatoes", undefined, { quantity: 2 })?.cost, 0.6);
+  // No target: the newest price, whatever its unit.
+  assert.equal(lastPrice(tomatoes, "Tomatoes")?.cost, 0.9);
+  assert.equal(lastPrice(tomatoes, "Tomatoes", undefined, { quantity: 1, unit: "L" }), null);
+});
+
 test("month summary matches History's total and splits by category", () => {
   const purchases = [
     item("Milk", "2026-11-02T10:00:00Z", { cost: 2, category: "dairy" }),
