@@ -23,6 +23,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { AppText } from "@/components/ui/AppText";
 import { GlassFill } from "@/components/ui/BlurBackdrop";
+import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { useSetTabBarCenter } from "@/components/ui/TabBarVisibility";
 import { firstName } from "@/features/items/api/shop-locks";
 import { withAlpha } from "@/constants/theme";
@@ -189,6 +190,7 @@ function ItemsFabCluster({
   onClose: () => void;
 }) {
   const { colors } = useTheme();
+  const lens = useGlassThemeLiquid();
   const { t } = useI18n();
   const motionOff = useMotionOff();
 
@@ -446,18 +448,28 @@ function ItemsFabCluster({
         className="active:opacity-85"
         style={styles.fabRing}
       >
-        <View
-          className="items-center justify-center overflow-hidden"
-          style={[styles.fab, { backgroundColor: colors.accent }]}
-        >
-          <LinearGradient
-            colors={[withAlpha("#ffffff", 0.3), withAlpha("#ffffff", 0)]}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 0.75 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <Ionicons name="add" size={30} color={colors.onAccent} />
-        </View>
+        {lens ? (
+          // Glass theme: a lens like the nav pill while it moves, with a
+          // little of the theme colour left in it so it still reads as "add",
+          // and the same border all the way round, like the bar it sits in.
+          <View className="items-center justify-center" style={[styles.fab, styles.fabLens]}>
+            <GlassLens evenRim tint={withAlpha(colors.accent, 0.28)} />
+            <Ionicons name="add" size={30} color={colors.onAccent} />
+          </View>
+        ) : (
+          <View
+            className="items-center justify-center overflow-hidden"
+            style={[styles.fab, { backgroundColor: colors.accent }]}
+          >
+            <LinearGradient
+              colors={[withAlpha("#ffffff", 0.3), withAlpha("#ffffff", 0)]}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 0.75 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <Ionicons name="add" size={30} color={colors.onAccent} />
+          </View>
+        )}
         {hint ? (
           <Animated.View pointerEvents="none" style={[styles.hand, handStyle]}>
             <MaterialCommunityIcons
@@ -686,6 +698,10 @@ const styles = StyleSheet.create({
     borderRadius: FAB_SIZE / 2,
     // Android draws elevation only on views with a background.
     elevation: 8,
+  },
+  // The lens draws its own shadow.
+  fabLens: {
+    elevation: 0,
   },
   pill: {
     height: 44,

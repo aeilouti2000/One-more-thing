@@ -68,7 +68,7 @@ function NavRow({
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={title}
-      className="flex-row items-center gap-3 overflow-hidden rounded-3xl px-4 py-4 active:opacity-80"
+      className="glass-edge flex-row items-center gap-3 overflow-hidden rounded-3xl px-4 py-4 active:opacity-80"
       style={{
         backgroundColor: selected
           ? withAlpha(colors.accentText, 0.12)
@@ -101,7 +101,7 @@ function ProfileCard({ selected }: { selected: boolean }) {
       accessibilityRole="button"
       accessibilityState={{ selected }}
       accessibilityLabel={`${t("account")}, ${name}`}
-      className="flex-row items-center gap-3 overflow-hidden rounded-3xl px-4 py-4 active:opacity-80"
+      className="glass-edge flex-row items-center gap-3 overflow-hidden rounded-3xl px-4 py-4 active:opacity-80"
       style={{
         backgroundColor: selected ? withAlpha(colors.accentText, 0.12) : colors.paper,
       }}

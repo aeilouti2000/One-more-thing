@@ -1,0 +1,9 @@
+The shaders in android/src/main/java/expo/modules/liquidglass/GlassShaders.kt
+(rounded rectangle distance field, edge refraction, colour dispersion and rim
+highlight) are adapted from Backdrop by Kyant
+(https://github.com/Kyant0/AndroidLiquidGlass), Copyright 2025 Kyant,
+licensed under the Apache License, Version 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+
+The way the surface is put together (saturation, blur, lens, tint, highlight,
+shadows) follows the same project.

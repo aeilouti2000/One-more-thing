@@ -18,6 +18,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { ToastMessage } from "@/components/ui/ToastMessage";
+import { GlassRim } from "@/components/ui/LiquidSurfaces";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { Screen } from "@/components/ui/Screen";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
@@ -863,6 +864,7 @@ function CurrentHomeCard({
           className="h-12 w-12 items-center justify-center rounded-2xl"
           style={{ backgroundColor: withAlpha(colors.accentText, dark ? 0.18 : 0.12) }}
         >
+          <GlassRim radius={16} />
           <Ionicons name="home" size={22} color={colors.accentText} />
         </View>
         <View className="min-w-0 flex-1">
@@ -875,6 +877,7 @@ function CurrentHomeCard({
           className="rounded-full px-3 py-1"
           style={{ backgroundColor: withAlpha(colors.accentText, dark ? 0.16 : 0.1) }}
         >
+          <GlassRim />
           <AppText className="text-xs font-semibold" style={{ color: colors.accentText }}>
             {role === "owner" ? t("host") : t("partner")}
           </AppText>

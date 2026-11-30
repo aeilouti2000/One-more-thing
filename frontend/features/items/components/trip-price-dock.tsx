@@ -216,7 +216,7 @@ export function TripDockCard({
           backgroundColor: withAlpha(dark ? colors.deep : colors.mist, dark ? 0.55 : 0.72),
         }}
       >
-        <GlassFill soft screenBlur />
+        <GlassFill soft screenBlur radius={24} />
         <View style={{ padding: CARD_PAD }}>
           <View
             collapsable={false}

@@ -1,6 +1,7 @@
 import { BlurTargetView, BlurView } from "expo-blur";
 import { createContext, useContext, useRef, type ReactNode, type RefObject } from "react";
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { LiquidPanel, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { useTabBlurTarget } from "@/components/ui/TabBlurTarget";
 import { withAlpha } from "@/constants/theme";
 import { useWideLayout } from "@/hooks/use-wide-layout";
@@ -118,15 +119,21 @@ export function GlassFill({
   soft = false,
   screenBlur = false,
   neutral = false,
+  radius,
 }: {
   style?: StyleProp<ViewStyle>;
   soft?: boolean;
   screenBlur?: boolean;
   neutral?: boolean;
+  /** The surface's corner radius, for liquid glass. Left out: a capsule. */
+  radius?: number;
 }) {
   const { colors, scheme } = useTheme();
   const screenTarget = useTabBlurTarget();
+  const liquid = useGlassThemeLiquid();
   const dark = scheme === "dark";
+  // In the glass theme a bar that floats over the page is liquid glass.
+  if (liquid && screenBlur) return <LiquidPanel kind="bar" radius={radius} />;
   // Only the tab bar may blur the screen. Cards sit inside that screen, and
   // blurring a view from inside it crashes Android on launch.
   const androidBlur = Platform.OS === "android" && screenBlur && screenTarget != null;
@@ -219,11 +226,23 @@ const CAN_BLUR_FROM_DIALOG = Platform.OS === "android" && Number(Platform.Versio
  * Android 11 and older, and in the wide (unfolded) layout: two pages sit side
  * by side there and only one of them can be blurred.
  */
-export function DialogGlass({ style }: { style?: StyleProp<ViewStyle> }) {
+export function DialogGlass({
+  style,
+  radius = 0,
+  flush,
+}: {
+  style?: StyleProp<ViewStyle>;
+  /** The surface's corner radius, for liquid glass. */
+  radius?: number;
+  /** An edge that meets the screen edge, whose corners stay square. */
+  flush?: "top" | "bottom";
+}) {
   const { colors, glass } = useTheme();
   const screenTarget = useTabBlurTarget();
   const wide = useWideLayout();
+  const liquid = useGlassThemeLiquid();
   if (!glass || !CAN_BLUR_FROM_DIALOG || wide || !screenTarget) return null;
+  if (liquid) return <LiquidPanel kind="sheet" radius={radius} flush={flush} />;
 
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip, style]}>

@@ -1,3 +1,4 @@
+const plugin = require("tailwindcss/plugin");
 const { fonts } = require("./constants/theme");
 
 /** @type {import('tailwindcss').Config} */
@@ -43,7 +44,23 @@ module.exports = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Glass theme: every card (anything on "paper") gets a thin light edge, so
+    // it reads as a pane of glass. The width comes from the theme and is 0 in
+    // the light and dark themes, which are therefore unchanged. A card that
+    // sets its own border in `style` keeps it.
+    plugin(({ addUtilities }) => {
+      const edge = {
+        borderWidth: "var(--cove-edge-width)",
+        borderColor: "var(--color-cove-edge)",
+      };
+      addUtilities({
+        ".bg-cove-paper": edge,
+        // The same edge for a card that takes its colour from `style`.
+        ".glass-edge": edge,
+      });
+    }),
+  ],
   corePlugins: {
     preflight: false,
   },

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Dimensions, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { DialogGlass, FrostedFill } from "@/components/ui/BlurBackdrop";
+import { GlassLens } from "@/components/ui/LiquidSurfaces";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { HomeIcon } from "@/components/ui/HomeIcon";
 import { singleLineInput } from "@/constants/font";
@@ -222,7 +223,7 @@ export function CategoryFilter({
               },
             ]}
           >
-            <DialogGlass style={{ borderRadius: 16 }} />
+            <DialogGlass style={{ borderRadius: 16 }} radius={16} />
             <ScrollView
               keyboardShouldPersistTaps="handled"
               bounces={false}
@@ -339,6 +340,8 @@ function CategoryOption({
         backgroundColor: selected ? withAlpha(colors.accentText, 0.16) : "transparent",
       }}
     >
+      {/* Glass theme: the chosen row sits in a lens, like the nav pill. */}
+      {selected ? <GlassLens radius={12} tint={withAlpha(colors.accentText, 0.14)} /> : null}
       {iconId !== undefined ? <HomeIcon kind="category" id={iconId} size={28} /> : null}
       <AppText
         className={`min-w-0 flex-1 text-base ${selected ? "font-semibold" : "font-medium"} text-cove-ink`}

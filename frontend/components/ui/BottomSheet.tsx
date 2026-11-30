@@ -272,7 +272,7 @@ export function BottomSheet({
                 sheetStyle,
               ]}
             >
-              <DialogGlass />
+              <DialogGlass radius={SHEET_RADIUS} flush="bottom" />
               <GestureDetector gesture={pan}>
                 <View
                   style={styles.grabZone}

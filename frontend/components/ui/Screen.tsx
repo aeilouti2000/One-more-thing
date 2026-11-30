@@ -1,8 +1,12 @@
 import {
   createContext,
+  createElement,
+  Fragment,
+  isValidElement,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -14,6 +18,7 @@ import {
   Platform,
   RefreshControl,
   ScrollView,
+  StyleSheet,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -33,9 +38,18 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassBackdrop } from "@/components/ui/GlassBackdrop";
-import { TabBlurSurface } from "@/components/ui/TabBlurTarget";
+import { HeaderPane, useLiquidGlassOn } from "@/components/ui/LiquidSurfaces";
+import {
+  PinnedHeaderProvider,
+  PinnedHeaderRoomProvider,
+  type PinnedHeaderMode,
+} from "@/components/ui/PinnedHeader";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { PageGlassScope, TabBlurSurface } from "@/components/ui/TabBlurTarget";
 import { spacing, tabBar } from "@/constants/theme";
+import { useWideLayout } from "@/hooks/use-wide-layout";
 import { SETTINGS_MASTER_WIDTH } from "@/lib/layout";
+import type { ViewHandle } from "@/lib/native-refs";
 import { isMotionOff, motionOffOnUI } from "@/lib/motion";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -46,6 +60,20 @@ const SWIPE_ACTIVE_X = 24;
 const SWIPE_FAIL_Y = 18;
 const SLIDE_IN_MS = 220;
 const screenWidth = Dimensions.get("window").width;
+
+/** Space between the glass theme's glass header and the page's first content. */
+const GLASS_HEADER_GAP = spacing.lg;
+/**
+ * Space between the header band and the page's first content in the light
+ * and dark themes: what the header leaves under its band when it scrolls
+ * with the page (its `mb-6`, which is 21 with this app's 14-point rem), so a
+ * page at rest looks the same pinned or not.
+ */
+const BAND_HEADER_GAP = 21;
+
+function isScreenHeader(node: ReactNode) {
+  return isValidElement(node) && node.type === ScreenHeader;
+}
 
 type SwipeDirection = "next" | "previous";
 
@@ -100,6 +128,21 @@ type ScreenProps = {
    * its own padding and pull-to-refresh.
    */
   virtualized?: boolean;
+  /**
+   * On phones the page's header stays at the top of the screen while the page
+   * scrolls: as a pane of glass the page slides behind where the phone has
+   * liquid glass, above the scrolling page as it is everywhere else. The
+   * header is the ScreenHeader among the page's direct children (or `top`,
+   * for glass). False keeps it where the page put it (a page with its own
+   * thing to pin).
+   */
+  pinHeader?: boolean;
+  /**
+   * The header of a page that renders it somewhere the screen cannot see (in
+   * its own list): the one to pin. The page wraps its own copy in
+   * PinnedHeaderSlot, which leaves the room for it.
+   */
+  pinnedHeader?: ReactNode;
 };
 
 export function useScreenSwipeGesture() {
@@ -164,11 +207,65 @@ export function Screen({
   canSwipe,
   slideRef,
   virtualized = false,
+  pinHeader = true,
+  pinnedHeader,
 }: ScreenProps) {
-  const { colors, scheme } = useTheme();
+  const { colors, glass, scheme } = useTheme();
   const { isRTL } = useI18n();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
+
+  // The pinned header (see PinnedHeader). Where nothing is pinned, nothing
+  // below changes: `flow` is `children`, and there is no glass or band header.
+  const liquid = useLiquidGlassOn();
+  const wide = useWideLayout();
+  // Not in the unfolded layout: the two panes' headers join into one band there.
+  const pinMode: PinnedHeaderMode | null = wide || !pinHeader ? null : liquid ? "glass" : "band";
+  const childList: ReactNode[] = Array.isArray(children) ? children : [children];
+  const headerAt = pinMode && !top && !pinnedHeader ? childList.findIndex(isScreenHeader) : -1;
+  // The header taken out of the page: the one the page handed over, or the one found in it.
+  const lifted: ReactNode = pinMode
+    ? pinnedHeader || (headerAt >= 0 ? childList[headerAt] : null)
+    : null;
+  // Glass: drawn over the page, and so is `top`.
+  const glassHeader: ReactNode = pinMode === "glass" ? top || lifted : null;
+  const pinning = Boolean(glassHeader);
+  // Band: drawn above the scrolling page, in the place of `top` (which keeps it when given).
+  const bandHeader: ReactNode = pinMode === "band" && !top ? lifted : null;
+  // Its place in the page is left empty, so every other child keeps its own.
+  const flow: ReactNode =
+    headerAt >= 0
+      ? createElement(
+          Fragment,
+          null,
+          ...childList.map((child, index) => (index === headerAt ? null : child)),
+        )
+      : children;
+  const pinnedRef = useRef<ViewHandle>(null);
+  const [pinnedHeight, setPinnedHeight] = useState(0);
+  const [glassTag, setGlassTag] = useState<number | null>(null);
+  const notePinnedHeight = useCallback((height: number) => {
+    if (height > 0) setPinnedHeight((last) => (Math.abs(last - height) < 0.5 ? last : height));
+  }, []);
+  // Measured before the first paint, so the page does not jump down a frame later.
+  useLayoutEffect(() => {
+    if (!pinning) return;
+    pinnedRef.current?.measure((_x, _y, _width, height) => notePinnedHeight(height));
+  }, [notePinnedHeight, pinning]);
+  /**
+   * Top padding of the page's content under a pinned header: past the glass
+   * header lying over it, or the gap under the band above it. Null: nothing
+   * is pinned and the padding is the page's usual one.
+   */
+  const glassGap = glass ? GLASS_HEADER_GAP : BAND_HEADER_GAP;
+  const pinnedInset = pinning
+    ? pinnedHeight + glassGap
+    : bandHeader
+      ? BAND_HEADER_GAP
+      : null;
+  /** Under the glass header the pull-to-refresh spinner has to start below it. */
+  const refreshOffset = pinning ? pinnedHeight + glassGap : undefined;
+
   // Same bottom as GlassTabBar. On fold settings the dock sits beside the bar.
   const dockBottom = Math.max(insets.bottom, spacing.md) + spacing.sm;
   const dockBesideTabBar = Boolean(dockBeside && dock);
@@ -430,17 +527,18 @@ export function Screen({
       tintColor={colors.accentText}
       colors={[colors.accentText]}
       progressBackgroundColor={scheme === "dark" ? colors.deep : colors.white}
+      progressViewOffset={refreshOffset}
     />
   ) : undefined;
 
   const scrollContent = onSwipe ? (
     <ScreenSwipeContext.Provider value={swipeContext}>
       <ScreenSwipeGestureContext.Provider value={listPan}>
-        {children}
+        {flow}
       </ScreenSwipeGestureContext.Provider>
     </ScreenSwipeContext.Provider>
   ) : (
-    children
+    flow
   );
 
   const swipeBody = (
@@ -457,7 +555,7 @@ export function Screen({
           contentContainerStyle={{
             width: "100%",
             paddingHorizontal: spacing.screen,
-            paddingTop: top ? spacing.lg : spacing.sm,
+            paddingTop: pinnedInset ?? (top ? spacing.lg : spacing.sm),
             paddingBottom: tabBarInset ? (fab ? 160 : 128) : 40,
           }}
           keyboardShouldPersistTaps="handled"
@@ -480,7 +578,7 @@ export function Screen({
           </View>
         </GestureDetector>
       ) : (
-        children
+        flow
       )}
     </View>
   );
@@ -492,7 +590,13 @@ export function Screen({
       edges={safeTop && !top ? ["top"] : []}
     >
       <GlassBackdrop />
-      {top ? <View style={{ zIndex: 2 }}>{top}</View> : null}
+      {bandHeader ? (
+        <View style={styles.bandHeader}>
+          <PinnedHeaderProvider value="band">{bandHeader}</PinnedHeaderProvider>
+        </View>
+      ) : top && !pinning ? (
+        <View style={{ zIndex: 2 }}>{top}</View>
+      ) : null}
       {virtualized ? (
         listBody
       ) : scroll ? (
@@ -505,7 +609,7 @@ export function Screen({
             removeClippedSubviews={false}
             contentContainerStyle={{
               paddingHorizontal: spacing.screen,
-              paddingTop: top ? spacing.lg : spacing.sm,
+              paddingTop: pinnedInset ?? (top ? spacing.lg : spacing.sm),
               paddingBottom: tabBarInset ? (fab ? 160 : 128) : 40,
             }}
             keyboardShouldPersistTaps="handled"
@@ -515,7 +619,7 @@ export function Screen({
             onScroll={trackScroll}
             scrollEventThrottle={16}
           >
-            {children}
+            {flow}
           </Animated.ScrollView>
         ) : (
         <ScrollView
@@ -523,6 +627,9 @@ export function Screen({
           scrollEnabled={scrollEnabled}
           removeClippedSubviews={false}
           contentContainerClassName={padding}
+          // Under a pinned header the content starts below it. Spread, so the
+          // prop does not exist at all on every other page.
+          {...(pinnedInset === null ? null : { contentContainerStyle: { paddingTop: pinnedInset } })}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           nestedScrollEnabled={nestedScrollEnabled}
@@ -534,21 +641,42 @@ export function Screen({
                 tintColor={colors.accentText}
                 colors={[colors.accentText]}
                 progressBackgroundColor={scheme === "dark" ? colors.deep : colors.white}
+                progressViewOffset={refreshOffset}
               />
             ) : undefined
           }
         >
-          {children}
+          {flow}
         </ScrollView>
         )
       ) : (
-        <View className={`flex-1 ${padding}`}>{children}</View>
+        <View
+          className={`flex-1 ${padding}`}
+          {...(pinnedInset === null ? null : { style: { paddingTop: pinnedInset } })}
+        >
+          {flow}
+        </View>
       )}
     </SafeAreaView>
   );
 
   const overlay = (
     <>
+      {pinning ? (
+        // First, so everything else that floats over the page is above it.
+        <View
+          ref={pinnedRef}
+          collapsable={false}
+          onLayout={(event) => notePinnedHeight(event.nativeEvent.layout.height)}
+          style={styles.pinnedHeader}
+        >
+          {/* It shows its own page, also while another page has the focus. */}
+          <PageGlassScope tag={glassTag}>
+            <HeaderPane />
+            <PinnedHeaderProvider value="glass">{glassHeader}</PinnedHeaderProvider>
+          </PageGlassScope>
+        </View>
+      ) : null}
       {overlayLayer}
       {floating ? (
         <View
@@ -579,8 +707,31 @@ export function Screen({
 
   return (
     <View style={{ flex: 1 }}>
-      <TabBlurSurface>{body}</TabBlurSurface>
+      <TabBlurSurface onGlassTag={setGlassTag}>
+        <PinnedHeaderRoomProvider
+          value={pinnedInset === null ? null : { space: pinnedInset, refreshOffset }}
+        >
+          {body}
+        </PinnedHeaderRoomProvider>
+      </TabBlurSurface>
       {overlay}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  bandHeader: {
+    zIndex: 2,
+    // Not for scrolling: with it the header is measured the way it is inside
+    // the scrolling page, by its content alone. Measured against the height of
+    // the screen instead, a header row that says `flex-1` collapses to nothing.
+    overflow: "scroll",
+  },
+  pinnedHeader: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    overflow: "hidden",
+  },
+});

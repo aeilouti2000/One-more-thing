@@ -3,6 +3,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Pressable, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
+import { GlassRim } from "@/components/ui/LiquidSurfaces";
 import { cardLift, floatedCardStyle, withAlpha } from "@/constants/theme";
 import { shareNeededText } from "@/features/items/utils/share-list";
 import { useI18n } from "@/providers/LanguageProvider";
@@ -56,6 +57,7 @@ export function InviteCodeCard({ code, homeName, onCopied }: InviteCodeCardProps
           className="h-11 w-11 items-center justify-center rounded-2xl"
           style={{ backgroundColor: withAlpha(colors.accentText, dark ? 0.16 : 0.1) }}
         >
+          <GlassRim radius={16} />
           <Ionicons name="people-outline" size={22} color={colors.accentText} />
         </View>
         <View className="min-w-0 flex-1">
@@ -82,6 +84,7 @@ export function InviteCodeCard({ code, homeName, onCopied }: InviteCodeCardProps
           hitSlop={8}
           className="h-9 w-9 items-center justify-center rounded-full bg-cove-accent active:opacity-80"
         >
+          <GlassRim />
           <Ionicons name="share-outline" size={16} color={colors.onAccent} />
         </Pressable>
       </View>
@@ -104,6 +107,8 @@ export function InviteCodeCard({ code, homeName, onCopied }: InviteCodeCardProps
           borderColor: dark ? withAlpha(colors.white, 0.1) : withAlpha("#12141A", 0.08),
         }}
       >
+        {/* Inside the 1px border, so one less than the box's corner. */}
+        <GlassRim radius={15} />
         <AppText
           className="min-w-0 flex-1 text-xl font-semibold tracking-widest text-cove-ink"
           style={{ textAlign: isRTL ? "right" : "left" }}

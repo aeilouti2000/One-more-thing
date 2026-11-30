@@ -389,6 +389,9 @@ const en = {
   themeGlass: "Glass",
   glassFrost: "Frost",
   glassFrostBody: "How see-through cards and buttons are.",
+  liquidGlass: "Liquid glass",
+  liquidGlassBody:
+    "The tab bar and the page header show what is behind them, like real glass. In the Glass theme, so do sheets, menus and floating bars.",
   glassFrostClear: "Clear",
   glassFrostFrosted: "Frosted",
   glassFrostMilky: "Milky",
@@ -1515,6 +1518,9 @@ const ar: { [K in keyof typeof en]: string } = {
   themeGlass: "زجاجي",
   glassFrost: "الضبابية",
   glassFrostBody: "مدى شفافية البطاقات والأزرار.",
+  liquidGlass: "الزجاج السائل",
+  liquidGlassBody:
+    "شريط التبويب ورأس الصفحة يُظهران ما خلفهما كالزجاج الحقيقي. وفي المظهر الزجاجي تفعل ذلك أيضًا النوافذ السفلية والقوائم والأشرطة العائمة.",
   glassFrostClear: "شفاف",
   glassFrostFrosted: "مُضبَّب",
   glassFrostMilky: "حليبي",

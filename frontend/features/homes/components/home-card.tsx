@@ -91,7 +91,7 @@ export function HomeCard({
 
   return (
     <View
-      className={detail ? "rounded-3xl px-4 py-4" : "px-4 py-3.5"}
+      className={detail ? "glass-edge rounded-3xl px-4 py-4" : "px-4 py-3.5"}
       style={detail ? { backgroundColor: colors.paper } : undefined}
     >
       {/* Header: tap anywhere to expand */}

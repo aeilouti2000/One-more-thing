@@ -1366,6 +1366,8 @@ function TripBody() {
   return (
     <Screen
       scrollY={scrollY}
+      // The trip card already takes the top of the page once the list scrolls.
+      pinHeader={false}
       overlay={
         <View
           ref={overlayRef}
@@ -1908,6 +1910,8 @@ function TripCheckRow({
                 paddingHorizontal: 16,
                 paddingVertical: 16,
                 backgroundColor: colors.paper,
+                // Glass theme: the same thin light edge as every other card.
+                ...(colors.edge ? { borderWidth: 1, borderColor: colors.edge } : null),
               }}
             >
               <View
