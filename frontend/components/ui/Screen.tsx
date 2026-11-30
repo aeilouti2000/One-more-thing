@@ -30,10 +30,13 @@ import {
 import Animated, {
   Easing,
   runOnJS,
+  useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
+  useScrollOffset,
   useSharedValue,
   withTiming,
+  type AnimatedRef,
   type SharedValue,
 } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -95,6 +98,27 @@ const SOFT_IN_MS = 260;
 
 const ScreenSwipeContext = createContext<ScreenSwipeContextValue | null>(null);
 const ScreenSwipeGestureContext = createContext<PanGesture | null>(null);
+
+/**
+ * The page's scroll view, for content that scrolls it itself (a dragged row
+ * near the edge). `edgeTop` / `edgeBottom` are the parts of the scroll view
+ * that something lies over (the glass header, the tab bar), so the visible
+ * part is the frame minus those.
+ */
+export type ScreenScroll = {
+  ref: AnimatedRef<Animated.ScrollView>;
+  offset: SharedValue<number>;
+  contentHeight: SharedValue<number>;
+  edgeTop: number;
+  edgeBottom: number;
+};
+
+const ScreenScrollContext = createContext<ScreenScroll | null>(null);
+
+/** Null where the page does not scroll in a screen scroll view that offers it. */
+export function useScreenScroll() {
+  return useContext(ScreenScrollContext);
+}
 
 type ScreenProps = {
   children: ReactNode;
@@ -289,6 +313,9 @@ export function Screen({
   const translateX = useSharedValue(0);
   const fade = useSharedValue(1);
   const isAnimating = useSharedValue(false);
+  const swipeScrollRef = useAnimatedRef<Animated.ScrollView>();
+  const swipeScrollOffset = useScrollOffset(swipeScrollRef);
+  const swipeContentHeight = useSharedValue(0);
   const trackScroll = useAnimatedScrollHandler((event) => {
     scrollY?.set(event.contentOffset.y);
   });
@@ -548,16 +575,33 @@ export function Screen({
     flow
   );
 
+  const swipeEdgeTop = pinning ? (pinnedInset ?? 0) : 0;
+  const swipeEdgeBottom = tabBarInset ? tabBar.height + dockBottom : 0;
+  const swipeScroll = useMemo<ScreenScroll>(
+    () => ({
+      ref: swipeScrollRef,
+      offset: swipeScrollOffset,
+      contentHeight: swipeContentHeight,
+      edgeTop: swipeEdgeTop,
+      edgeBottom: swipeEdgeBottom,
+    }),
+    [swipeContentHeight, swipeEdgeBottom, swipeEdgeTop, swipeScrollOffset, swipeScrollRef],
+  );
+
   const swipeBody = (
     <View style={{ flex: 1, width: "100%" }}>
       {/* A plain ScrollView, not gesture-handler's: when a text field's
           long-press asks parents to let go of the touch, the gesture-handler
-          scroll view cancels the touch and selection never opens.
+          scroll view cancels the touch and selection never opens. (Reanimated's
+          Animated.ScrollView is the plain one, animated so a dragged row can
+          scroll it from the UI thread.)
           enableContextMenu keeps the browser's copy/paste menu on web. */}
       <GestureDetector gesture={listPan} enableContextMenu>
-        <ScrollView
+        <Animated.ScrollView
+          ref={swipeScrollRef}
           style={{ flex: 1, width: "100%" }}
           scrollEnabled={scrollEnabled}
+          onContentSizeChange={(_width, height) => swipeContentHeight.set(height)}
           removeClippedSubviews={false}
           contentContainerStyle={{
             width: "100%",
@@ -570,8 +614,10 @@ export function Screen({
           nestedScrollEnabled={nestedScrollEnabled}
           refreshControl={refreshControl}
         >
-          {scrollContent}
-        </ScrollView>
+          <ScreenScrollContext.Provider value={swipeScroll}>
+            {scrollContent}
+          </ScreenScrollContext.Provider>
+        </Animated.ScrollView>
       </GestureDetector>
     </View>
   );
