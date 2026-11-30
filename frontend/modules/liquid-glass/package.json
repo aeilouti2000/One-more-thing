@@ -1,0 +1,12 @@
+{
+  "name": "liquid-glass",
+  "version": "1.0.0",
+  "description": "Android liquid glass: a surface that shows the page behind it bent like real glass.",
+  "main": "src/index.tsx",
+  "types": "src/index.tsx",
+  "license": "MIT",
+  "peerDependencies": {
+    "expo": "*",
+    "react-native": "*"
+  }
+}

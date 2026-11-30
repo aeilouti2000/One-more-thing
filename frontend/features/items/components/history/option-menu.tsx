@@ -59,7 +59,7 @@ export function OptionMenu({
             style={[floatedCardStyle(scheme, colors), { maxHeight: frame.maxHeight }]}
           >
             <GlassFill soft neutral />
-            <DialogGlass />
+            <DialogGlass radius={16} />
             <ScrollView
               bounces={false}
               style={{ flexGrow: 0, maxHeight: frame.maxHeight }}

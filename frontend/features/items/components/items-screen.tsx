@@ -42,6 +42,7 @@ import { PurchaseRow } from "@/features/items/components/purchase-row";
 import { QuickAddBar } from "@/features/items/components/quick-add-bar";
 import { ReorderableList } from "@/features/items/components/reorderable-list";
 import { DialogGlass } from "@/components/ui/BlurBackdrop";
+import { GlassLens } from "@/components/ui/LiquidSurfaces";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ItemsFab } from "@/features/items/components/items-fab";
 import { ShopAskCard } from "@/features/items/components/shop-ask-card";
@@ -1763,6 +1764,8 @@ export default function ItemsScreen() {
             >
               <DialogGlass
                 style={{ borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}
+                radius={28}
+                flush="top"
               />
               <View className="flex-row items-center justify-between px-5 pb-2">
                 <AppText className="text-base font-semibold text-cove-ink">
@@ -1795,6 +1798,17 @@ export default function ItemsScreen() {
                         borderTopColor: colors.line,
                       }}
                     >
+                      {/* Glass theme: the list in use sits in a lens, like the nav pill.
+                          Square ends, right across the panel up to its border,
+                          which stays in sight on both sides. */}
+                      {selected ? (
+                        <View
+                          pointerEvents="none"
+                          style={{ position: "absolute", top: 0, bottom: 0, left: PANEL_EDGE, right: PANEL_EDGE }}
+                        >
+                          <GlassLens radius={0} />
+                        </View>
+                      ) : null}
                       <Pressable
                         onPress={() => {
                           if (household) rememberList(household.id, list.id);
@@ -2024,7 +2038,7 @@ function ListSkeleton() {
       {[0, 1, 2, 3].map((index) => (
         <View
           key={index}
-          className="flex-row items-center gap-3 rounded-[22px] px-[18px] py-4"
+          className="glass-edge flex-row items-center gap-3 rounded-[22px] px-[18px] py-4"
           style={{ backgroundColor: colors.paper }}
         >
           <View className="min-w-0 flex-1 gap-2.5">
@@ -2115,3 +2129,6 @@ function shoppingRowPropsEqual(prev: ShoppingRowProps, next: ShoppingRowProps) {
     prev.onChangeQuantity === next.onChangeQuantity
   );
 }
+
+/** The lists panel's glass border on each side, in dp: the selected row stops inside it. */
+const PANEL_EDGE = 2;

@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { FormMessage } from "@/components/ui/FormMessage";
+import { GlassLens } from "@/components/ui/LiquidSurfaces";
 import { getCategoryLabel } from "@/constants/categories";
 import { HomeIcon } from "@/components/ui/HomeIcon";
 import { type TranslationKey } from "@/constants/i18n";
@@ -311,6 +312,7 @@ export function ItemSheetForm(props: ItemSheetFormProps) {
           className="flex-row items-center"
           style={{ height: 42, borderRadius: FIELD_RADIUS, backgroundColor: chipBg, paddingHorizontal: 5 }}
         >
+          <GlassLens radius={FIELD_RADIUS} />
           <StepButton icon="remove" onPress={() => step(-1)} disabled={Number(quantity) <= 1} />
           <TextInput
             value={quantity}
@@ -345,6 +347,10 @@ export function ItemSheetForm(props: ItemSheetFormProps) {
             borderColor: unitOpen ? colors.accentText : "transparent",
           }}
         >
+          <GlassLens
+            radius={FIELD_RADIUS}
+            tint={unitOpen ? withAlpha(colors.accentText, 0.16) : undefined}
+          />
           <AppText className="text-sm font-semibold text-cove-ink" numberOfLines={1}>
             {unitLabel(unit)}
           </AppText>
@@ -368,6 +374,7 @@ export function ItemSheetForm(props: ItemSheetFormProps) {
             backgroundColor: urgent ? (dark ? "rgba(240,113,120,0.14)" : "rgba(194,65,74,0.08)") : "transparent",
           }}
         >
+          <GlassLens radius={FIELD_RADIUS} tint={urgent ? "rgba(240,113,120,0.18)" : undefined} />
           <Ionicons name="flash" size={15} color={urgent ? "#F07178" : colors.muted} />
           <AppText
             className="text-sm font-semibold"
@@ -704,6 +711,8 @@ export function Chip({
             : withAlpha("#12141A", 0.05),
       }}
     >
+      {/* A chosen chip stays solid, so the choice is unmistakable. */}
+      {selected ? null : <GlassLens />}
       {iconCategory !== undefined ? (
         <HomeIcon
           kind="category"
@@ -782,6 +791,7 @@ function HeaderIcon({
       className="h-9 w-9 items-center justify-center rounded-full active:opacity-70"
       style={{ backgroundColor: background }}
     >
+      <GlassLens />
       <Ionicons name={icon} size={18} color={color} />
     </Pressable>
   );

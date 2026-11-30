@@ -130,7 +130,7 @@ export function SkeletonRows({ count }: { count: number }) {
       {Array.from({ length: count }, (_, index) => (
         <View
           key={index}
-          className="flex-row items-center gap-3 rounded-[22px] px-[18px] py-4"
+          className="glass-edge flex-row items-center gap-3 rounded-[22px] px-[18px] py-4"
           style={{ backgroundColor: colors.paper }}
         >
           <ShimmerBlock width={34} height={34} tone={tone} highlight={highlight} />

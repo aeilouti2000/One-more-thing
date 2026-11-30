@@ -26,6 +26,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Pressable, Switch, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
+import { GlassRim } from "@/components/ui/LiquidSurfaces";
 import { iconSize, withAlpha } from "@/constants/theme";
 import { NeedsInternetTag, useNeedsInternet } from "@/features/offline/components/needs-internet";
 import { showNeedsInternet } from "@/features/offline/sync-status";
@@ -153,6 +154,7 @@ export function SettingsCardIcon({
       className="h-11 w-11 items-center justify-center rounded-2xl"
       style={{ backgroundColor: colors.mist }}
     >
+      <GlassRim radius={16} />
       {communityIcon ? (
         <MaterialCommunityIcons name={communityIcon} size={22} color={colors.accentText} />
       ) : (

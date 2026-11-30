@@ -154,6 +154,35 @@ function withAlpha(color, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${clamp(alpha, 0, 1) * a})`;
 }
 
+/**
+ * The tint for a see-through band over a page: laid at `opacity` over the
+ * page's own colour it comes out as `band` (as near as it can: no channel
+ * goes below zero), and whatever scrolls behind shows through by the rest.
+ */
+function bandTintOver(band, page, opacity) {
+  const wanted = hexToRgb(band);
+  const behind = hexToRgb(page);
+  const share = clamp(opacity, 0.05, 1);
+  const solve = (top, under) => (top - (1 - share) * under) / share;
+  return withAlpha(
+    rgbToHex(solve(wanted.r, behind.r), solve(wanted.g, behind.g), solve(wanted.b, behind.b)),
+    share,
+  );
+}
+
+/**
+ * The colour of a pane of coloured glass that looks like `band` over the
+ * page's own colour: multiplied with the page it gives `band` (as near as it
+ * can: glass cannot make the page lighter), and darker things behind it come
+ * out darker.
+ */
+function bandGlassOver(band, page) {
+  const wanted = hexToRgb(band);
+  const behind = hexToRgb(page);
+  const solve = (top, under) => (under <= 0 ? 255 : (255 * top) / under);
+  return rgbToHex(solve(wanted.r, behind.r), solve(wanted.g, behind.g), solve(wanted.b, behind.b));
+}
+
 function relativeLuminance(hex) {
   const { r, g, b } = hexToRgb(hex);
   const toLinear = (channel) => {
@@ -327,6 +356,11 @@ function glassAccentText(accentHex) {
  * the solid colour under the page's fade (see glassBackdropStyle); `paper`, `mist`,
  * `soft` and `line` are washes of white that let it show through.
  */
+/** The light edge of a glass card: the same idea as the nav bar's rim, drawn as a plain border. */
+const GLASS_CARD_EDGE = withAlpha("#FFFFFF", 0.16);
+/** Width of that edge, in dp: half a dp keeps it a fine line on sharp screens. */
+const GLASS_CARD_EDGE_WIDTH = 0.5;
+
 function buildGlassColors(accentHex, frost = DEFAULT_GLASS_FROST) {
   const dark = buildColors("dark", accentHex, DEFAULT_SURFACE_DEPTH);
   const { h, sat } = glassTint(accentHex);
@@ -341,6 +375,8 @@ function buildGlassColors(accentHex, frost = DEFAULT_GLASS_FROST) {
     mist: withAlpha("#FFFFFF", wash.mist),
     soft: withAlpha("#FFFFFF", wash.paper * 0.6),
     line: withAlpha("#FFFFFF", wash.line),
+    // The thin light rim that makes a see-through card read as a pane of glass.
+    edge: GLASS_CARD_EDGE,
     // Both brighter than dark mode's: they also have to read at the bright top of the page.
     muted: hslToHex(h, sat * 0.5, 77),
     accentText: glassAccentText(accentHex),
@@ -479,7 +515,9 @@ function getGlassColors(accentHex = DEFAULT_ACCENT, frost = DEFAULT_GLASS_FROST)
  * under the whole card, where it shows through as a grey slab.
  */
 function cardLift(seeThrough, elevation) {
-  return seeThrough ? { elevation: 0, shadowOpacity: 0 } : { elevation };
+  return seeThrough
+    ? { elevation: 0, shadowOpacity: 0, borderWidth: GLASS_CARD_EDGE_WIDTH, borderColor: GLASS_CARD_EDGE }
+    : { elevation };
 }
 
 /** Outer floated sheet corner radius. */
@@ -585,6 +623,9 @@ function getCssVars(palette) {
     "--color-cove-on-accent": palette.onAccent,
     "--color-cove-soft": palette.soft,
     "--color-cove-deep": palette.deep,
+    // Only the glass theme has an edge; elsewhere the width is 0 and nothing changes.
+    "--color-cove-edge": palette.edge ?? "transparent",
+    "--cove-edge-width": palette.edge ? GLASS_CARD_EDGE_WIDTH : 0,
   };
 }
 
@@ -614,12 +655,15 @@ module.exports = {
   getGlassColors,
   glassBackdropStyle,
   getCssVars,
+  GLASS_CARD_EDGE_WIDTH,
   normalizeHex,
   normalizeSurfaceDepth,
   normalizeGlassFrost,
   hexToHsl,
   hslToHex,
   withAlpha,
+  bandTintOver,
+  bandGlassOver,
   glassFieldStyle,
   cardLift,
   floatedCardStyle,

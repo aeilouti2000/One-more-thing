@@ -388,7 +388,7 @@ function PinsBody() {
             elevation: shadow.elevation,
           }}
         >
-          <GlassFill soft screenBlur />
+          <GlassFill soft screenBlur radius={tabBarInset ? tabBar.radius : 28} />
           <Pressable
             onPress={openForm}
             accessibilityRole="button"
@@ -755,7 +755,7 @@ function PinsSkeleton() {
       {[0, 1, 2, 3, 4].map((index) => (
         <View
           key={index}
-          className="flex-row items-center gap-3 rounded-3xl px-3.5 py-3"
+          className="glass-edge flex-row items-center gap-3 rounded-3xl px-3.5 py-3"
           style={{ backgroundColor: colors.paper }}
         >
           <ShimmerBlock width={14} height={14} tone={tone} />

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, Switch, View } from "react-native";
 import Animated, {
   Extrapolation,
   interpolate,
@@ -29,14 +29,22 @@ import {
   withAlpha,
   type GlassFrost,
 } from "@/constants/theme";
-import { SettingsNavCard, SettingsSection } from "@/features/settings/components/settings-ui";
+import {
+  CardBlock,
+  SettingsCardCopy,
+  SettingsCardIcon,
+  SettingsNavCard,
+  SettingsSection,
+} from "@/features/settings/components/settings-ui";
 import { THEME_LABELS } from "@/features/settings/data/theme-labels";
 import {
   useSettingsShowBack,
   useSettingsSplitJoin,
   useSettingsTabBarInset,
 } from "@/features/settings/hooks/use-settings-chrome";
+import { useLiquidGlassSetting } from "@/lib/liquid-glass";
 import type { ThemePreference } from "@/lib/theme-storage";
+import { liquidGlassAvailable } from "@/modules/liquid-glass/src";
 import { useFontScale } from "@/providers/FontScaleProvider";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
@@ -79,6 +87,7 @@ export default function AppearanceSettingsScreen() {
   const splitJoin = useSettingsSplitJoin("detail");
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const closeSheet = () => setSheet(null);
+  const liquidGlass = useLiquidGlassSetting();
 
   return (
     <Screen tabBarInset={tabBarInset}>
@@ -115,6 +124,22 @@ export default function AppearanceSettingsScreen() {
           onPress={() => setSheet("textSize")}
           colors={colors}
         />
+        {/* Only on phones that can draw it (Android 13+); the rest keep the blurred bar. */}
+        {liquidGlassAvailable ? (
+          <CardBlock>
+            <View className="flex-row items-center gap-3">
+              <SettingsCardIcon icon="water-outline" colors={colors} />
+              <SettingsCardCopy title={t("liquidGlass")} body={t("liquidGlassBody")} />
+              <Switch
+                value={liquidGlass.enabled}
+                onValueChange={liquidGlass.setEnabled}
+                accessibilityLabel={t("liquidGlass")}
+                trackColor={{ false: colors.mist, true: colors.accent }}
+                thumbColor={colors.white}
+              />
+            </View>
+          </CardBlock>
+        ) : null}
       </SettingsSection>
 
       <BottomSheet visible={sheet === "color"} onClose={closeSheet}>

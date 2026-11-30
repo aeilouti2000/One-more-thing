@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, ScrollView, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { AppText } from "@/components/ui/AppText";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -13,6 +13,7 @@ import { FormMessage } from "@/components/ui/FormMessage";
 import { ToastMessage } from "@/components/ui/ToastMessage";
 import { HomeIcon } from "@/components/ui/HomeIcon";
 import { IconSheet } from "@/components/ui/IconSheet";
+import { PageRefreshControl, PinnedHeaderSlot } from "@/components/ui/PinnedHeader";
 import { Screen, useSwipeSlideStyle } from "@/components/ui/Screen";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { SheetField } from "@/components/ui/SheetField";
@@ -659,6 +660,7 @@ export default function HistoryScreen() {
       onSwipe={costsEnabled ? onSwipeMode : undefined}
       canSwipe={costsEnabled ? canSwipeMode : undefined}
       slideRef={slideRef}
+      pinnedHeader={band}
     >
       <FlatList
         ref={listRef}
@@ -671,7 +673,7 @@ export default function HistoryScreen() {
         )}
         ListHeaderComponent={
           <View>
-            {band}
+            <PinnedHeaderSlot>{band}</PinnedHeaderSlot>
             <SlideRow rowKey="header" index={0} still>
               <ToastMessage message={message} onDismiss={() => setMessage(null)} />
               <ToastMessage message={notice} tone="success" onDismiss={() => setNotice(null)} />
@@ -690,7 +692,7 @@ export default function HistoryScreen() {
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={false}
         refreshControl={
-          <RefreshControl
+          <PageRefreshControl
             refreshing={isRefreshing}
             onRefresh={() => void onRefresh()}
             tintColor={colors.accentText}

@@ -8,16 +8,22 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  processColor,
   useWindowDimensions,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   ZoomIn,
   ZoomOut,
   runOnJS,
+  useAnimatedProps,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
@@ -27,6 +33,13 @@ import { GlassFill } from "@/components/ui/BlurBackdrop";
 import { spacing, tabBar, withAlpha } from "@/constants/theme";
 import { useWideLayout } from "@/hooks/use-wide-layout";
 import { useTabBarCenter } from "@/components/ui/TabBarVisibility";
+import { useTabGlassTarget } from "@/components/ui/TabBlurTarget";
+import { useLiquidGlassSetting } from "@/lib/liquid-glass";
+import {
+  AnimatedLiquidGlass,
+  liquidGlassAvailable,
+  useGlassTargetTag,
+} from "@/modules/liquid-glass/src";
 import { useMotionOff } from "@/providers/MotionProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -60,6 +73,47 @@ function hasLiquidGlass() {
   }
 }
 const REAL_GLASS = hasLiquidGlass();
+
+// Android 13+ liquid glass. The numbers are in dp and follow the bar this was
+// modelled on: a lightly blurred, strongly bent bar, and a pill that is frosted
+// at rest and turns into a clear lens while it is held or travelling.
+/** Blur of the page behind the bar and behind the resting pill. */
+const GLASS_BLUR = 8;
+/** How far the bar's edge bending reaches in, and how hard it pulls. */
+const BAR_LENS = 24;
+/** The same two numbers for the pill at full lens. */
+const PILL_LENS_HEIGHT = 10;
+const PILL_LENS_AMOUNT = 14;
+const PILL_INNER_SHADOW = 8;
+/** See-through value of the bar's own colour over the page. */
+const BAR_TINT = 0.4;
+/** The resting pill's wash, and the faint shade left on the clear lens. */
+const PILL_TINT = 0.12;
+const PILL_TINT_LIGHT = 0.16;
+const LENS_SHADE = 0.03;
+/**
+ * The glass pill's own motion, after the same bar: it follows on a stiff
+ * spring with no bounce, swells a little while it is a lens, and stretches
+ * with speed. All of it runs on the UI thread and only moves and scales the
+ * pill, so it never waits for JavaScript.
+ */
+const GLASS_FOLLOW_SPRING = { mass: 1, stiffness: 1000, damping: 63.2 };
+const GLASS_SWELL_X_SPRING = { mass: 1, stiffness: 250, damping: 19 };
+const GLASS_SWELL_Y_SPRING = { mass: 1, stiffness: 250, damping: 22.1 };
+const GLASS_SPEED_SPRING = { mass: 1, stiffness: 300, damping: 17.3 };
+/** Size as a lens. The model swells past its bar; this is what fits inside ours. */
+const GLASS_LENS_SCALE = 1.1;
+/** The pill counts as arrived this close (in tabs) to where it is going. */
+const LENS_ARRIVED = 0.08;
+/** A touch this short that hardly moved is a tap: the pill leaves at once. */
+const TAP_MAX_MS = 450;
+const TAP_MAX_MOVE = 12;
+/**
+ * How long a tapped tab may take to open before the pill goes back by itself.
+ * Long, because a busy phone can be slow to answer; a press the screen refuses
+ * sends the pill back at once (see the tab's onPress).
+ */
+const TAP_CONFIRM_MS = 1500;
 
 /** Gap between the middle tabs reserved for the center button. */
 export const TAB_BAR_CENTER_GAP = 72;
@@ -101,6 +155,27 @@ export function GlassTabBar({
   // changes when the finger lifts.
   const hover = useSharedValue(-1);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  // Liquid glass only, from here to the tab widths.
+  const glassTag = useGlassTargetTag(useTabGlassTarget());
+  const { enabled: liquidEnabled } = useLiquidGlassSetting();
+  const liquid = liquidGlassAvailable && liquidEnabled && AnimatedLiquidGlass != null;
+  // A finger resting on the bar, where it came down, and whether it came
+  // down recently enough for its lift to count as a tap.
+  const pressed = useSharedValue(0);
+  const downX = useSharedValue(0);
+  const quick = useSharedValue(0);
+  // Where the glass pill is and where it is heading, in tabs.
+  const spot = useSharedValue(state.index);
+  const goal = useSharedValue(state.index);
+  // How fast it is being dragged, and its size as a lens.
+  const speed = useSharedValue(0);
+  const swellX = useSharedValue(1);
+  const swellY = useSharedValue(1);
+  // 0 frosted, 1 lens. The glass view animates the change itself.
+  const lens = useSharedValue(0);
+  // The tab that is really open, and a timer that checks a tap was accepted.
+  const shown = useSharedValue(state.index);
+  const tapCheck = useSharedValue(0);
   const contentWidths = useRef<number[]>([]);
   const tabX = useRef<number[]>([]);
 
@@ -128,6 +203,24 @@ export function GlassTabBar({
     trail.set(withSpring(state.index, TRAIL_SPRING));
   }, [lead, trail, state.index]);
 
+  useEffect(() => {
+    shown.set(state.index);
+    goal.set(state.index);
+    spot.set(withSpring(state.index, GLASS_FOLLOW_SPRING));
+  }, [goal, shown, spot, state.index]);
+
+  // The pill is a lens while a finger is on the bar and while it travels to
+  // another tab; it frosts over again once it has arrived.
+  useAnimatedReaction(
+    () => pressed.value > 0 || Math.abs(spot.value - goal.value) > LENS_ARRIVED,
+    (active, previous) => {
+      if (active === previous) return;
+      lens.set(active ? 1 : 0);
+      swellX.set(withSpring(active ? GLASS_LENS_SCALE : 1, GLASS_SWELL_X_SPRING));
+      swellY.set(withSpring(active ? GLASS_LENS_SCALE : 1, GLASS_SWELL_Y_SPRING));
+    },
+  );
+
   const gapStyle = useAnimatedStyle(() => ({ width: gap.value }));
 
   /** Tab position (0 = first tab, fractions in between) under bar x. */
@@ -146,6 +239,70 @@ export function GlassTabBar({
       if (at <= to) return i + (at - from) / (to - from);
     }
     return count - 1;
+  };
+
+  // The glass bar lays its tabs out its own way when the center button is
+  // shown: the two end tabs keep their full width and the ones between them
+  // give up the room. So the pill at either end is the same size, and sits
+  // against the bar's edge the same way, on every page. (The old bar squeezes
+  // all the tabs alike; see `tabAt` and `indicator`.)
+  const endsStayWide = liquid && count >= 3;
+
+  /** Left edge of tab i's cell in the glass bar, before mirroring for right-to-left. */
+  const glassLeft = (i: number) => {
+    "worklet";
+    const width = rowWidth.value;
+    const room = gap.value;
+    if (count < 3) {
+      const tab = (width - room) / count;
+      return tab * i + (i > gapAfter ? room : 0);
+    }
+    const full = width / count;
+    const inner = Math.max(0, full - room / (count - 2));
+    // Cells before i: the first is an end tab, the rest are inner ones.
+    const before = i === 0 ? 0 : full + inner * (i - 1);
+    return before + (i > gapAfter ? room : 0);
+  };
+
+  /** Width of tab i's cell in the glass bar. */
+  const glassWidth = (i: number) => {
+    "worklet";
+    const width = rowWidth.value;
+    const room = gap.value;
+    if (count < 3) return (width - room) / count;
+    const full = width / count;
+    return i === 0 || i === count - 1
+      ? full
+      : Math.max(0, full - room / (count - 2));
+  };
+
+  /** Like `tabAt`, for the glass bar's cells. */
+  const glassAt = (x: number) => {
+    "worklet";
+    const width = rowWidth.value;
+    if (width <= 0) return 0;
+    const centerOf = (i: number) => glassLeft(i) + glassWidth(i) / 2;
+    const at = rtl.value === 1 ? width - x : x;
+    if (at <= centerOf(0)) return 0;
+    for (let i = 0; i < count - 1; i++) {
+      const from = centerOf(i);
+      const to = centerOf(i + 1);
+      if (at <= to) return i + (at - from) / (to - from);
+    }
+    return count - 1;
+  };
+
+  /** The tab whose cell holds bar x, or -1 in the room kept for the center button. */
+  const cellAt = (x: number) => {
+    "worklet";
+    const width = rowWidth.value;
+    if (width <= 0) return -1;
+    const at = rtl.value === 1 ? width - x : x;
+    for (let i = 0; i < count; i++) {
+      const left = glassLeft(i);
+      if (at >= left && at <= left + glassWidth(i)) return i;
+    }
+    return -1;
   };
 
   function showHover(index: number) {
@@ -169,6 +326,8 @@ export function GlassTabBar({
       // The screen refused the switch, so the pill goes back home.
       lead.set(withSpring(state.index, LEAD_SPRING));
       trail.set(withSpring(state.index, TRAIL_SPRING));
+      goal.set(state.index);
+      spot.set(withSpring(state.index, GLASS_FOLLOW_SPRING));
     }
   }
 
@@ -177,18 +336,37 @@ export function GlassTabBar({
   const drag = Gesture.Pan()
     .activeOffsetX([-DRAG_START, DRAG_START])
     .failOffsetY([-24, 24])
+    .onBegin((event) => {
+      pressed.set(1);
+      downX.set(event.x);
+      // 1 for a short while after the finger lands, then 0.
+      quick.set(1);
+      quick.set(withDelay(TAP_MAX_MS, withTiming(0, { duration: 0 })));
+    })
     .onStart((event) => {
       held.set(withSpring(1, PRESS_SPRING));
-      const at = tabAt(event.x);
+      const at = liquid ? glassAt(event.x) : tabAt(event.x);
       hover.set(Math.round(at));
       lead.set(withSpring(at, DRAG_LEAD_SPRING));
       trail.set(withSpring(at, DRAG_TRAIL_SPRING));
+      spot.set(withSpring(at, GLASS_FOLLOW_SPRING));
       runOnJS(setHoverIndex)(Math.round(at));
     })
     .onUpdate((event) => {
-      const at = tabAt(event.x);
+      const at = liquid ? glassAt(event.x) : tabAt(event.x);
       lead.set(withSpring(at, DRAG_LEAD_SPRING));
       trail.set(withSpring(at, DRAG_TRAIL_SPRING));
+      spot.set(withSpring(at, GLASS_FOLLOW_SPRING));
+      // Finger speed as a share of the whole bar per second, as the model measures it.
+      const tab = rowWidth.value / count;
+      if (tab > 0) {
+        speed.set(
+          withSpring(
+            event.velocityX / tab / Math.max(1, count - 1) / 10,
+            GLASS_SPEED_SPRING,
+          ),
+        );
+      }
       const over = Math.round(at);
       if (over !== hover.value) {
         hover.set(over);
@@ -196,12 +374,41 @@ export function GlassTabBar({
       }
     })
     .onFinalize((event, success) => {
-      if (hover.value < 0) return;
+      pressed.set(0);
+      speed.set(withSpring(0, GLASS_SPEED_SPRING));
+      if (hover.value < 0) {
+        // No drag began. If it was a tap on a tab, the glass pill leaves for
+        // that tab now, without waiting for the press to reach JavaScript.
+        const still =
+          Math.abs(event.translationX) < TAP_MAX_MOVE &&
+          Math.abs(event.translationY) < TAP_MAX_MOVE;
+        const cell = quick.value === 1 && still ? cellAt(downX.value) : -1;
+        if (cell >= 0 && cell !== goal.value) {
+          goal.set(cell);
+          spot.set(withSpring(cell, GLASS_FOLLOW_SPRING));
+          // If that tab never opens (the press was not accepted), go back.
+          tapCheck.set(0);
+          tapCheck.set(
+            withDelay(
+              TAP_CONFIRM_MS,
+              withTiming(1, { duration: 0 }, (finished) => {
+                if (finished && goal.value !== shown.value) {
+                  goal.set(shown.value);
+                  spot.set(withSpring(shown.value, GLASS_FOLLOW_SPRING));
+                }
+              }),
+            ),
+          );
+        }
+        return;
+      }
       held.set(withSpring(0, PRESS_SPRING));
       const target = success ? hover.value : state.index;
       hover.set(-1);
       lead.set(withSpring(target, LEAD_SPRING));
       trail.set(withSpring(target, TRAIL_SPRING));
+      goal.set(target);
+      spot.set(withSpring(target, GLASS_FOLLOW_SPRING));
       if (success) runOnJS(dropOn)(target);
       else runOnJS(setHoverIndex)(null);
     });
@@ -270,6 +477,36 @@ export function GlassTabBar({
     };
   });
 
+  // The glass pill: as wide as a full tab on every page, moved and scaled only
+  // (never resized while it travels), so each frame is cheap.
+  const glassPill = useAnimatedStyle(() => {
+    const width = rowWidth.value;
+    if (width <= 0) return { opacity: 0 };
+    const pill = Math.max(0, width / count - EDGE_GAP * 2);
+    const centerOf = (i: number) => glassLeft(i) + glassWidth(i) / 2;
+    const at = Math.min(count - 1, Math.max(0, spot.value));
+    const from = Math.floor(at);
+    const to = Math.min(count - 1, Math.ceil(at));
+    let middle = centerOf(from) + (centerOf(to) - centerOf(from)) * (at - from);
+    if (rtl.value === 1) middle = width - middle;
+    // Faster is longer and flatter, like a drop being pulled.
+    const pull = Math.abs(speed.value);
+    const scaleX = swellX.value / (1 - Math.min(0.2, pull * 0.75));
+    const scaleY = swellY.value * (1 - Math.min(0.2, pull * 0.25));
+    // Whatever its size, the pill stays inside the bar.
+    const half = (pill * scaleX) / 2;
+    const room = EDGE_GAP / 2;
+    middle = Math.min(width - room - half, Math.max(room + half, middle));
+    return {
+      opacity: 1,
+      width: pill,
+      transform: [{ translateX: middle - width / 2 }, { scaleX }, { scaleY }],
+    };
+  });
+
+  // Only says which look to show; the glass view animates between them itself.
+  const pillGlass = useAnimatedProps(() => ({ morph: lens.value }));
+
   if (hidden || keyboardOpen) return null;
 
   const dark = scheme === "dark";
@@ -281,6 +518,17 @@ export function GlassTabBar({
   const pillSheen = dark
     ? ([withAlpha(colors.white, 0.2), withAlpha(colors.white, 0)] as const)
     : ([withAlpha(colors.white, 0.65), withAlpha(colors.white, 0.05)] as const);
+
+  const barTint = processColor(
+    withAlpha(dark ? colors.deep : colors.mist, BAR_TINT),
+  ) as number;
+  // The resting pill's wash: white on dark, the theme colour on light (plain
+  // black there turns the pill grey).
+  const pillWash = processColor(
+    dark
+      ? withAlpha(colors.white, PILL_TINT)
+      : withAlpha(colors.accentText, PILL_TINT_LIGHT),
+  ) as number;
 
   const sideInset = spacing.xl;
   const shellWidth = wide
@@ -294,26 +542,61 @@ export function GlassTabBar({
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, styles.track]}
       >
-        <Animated.View
-          style={[
-            styles.pill,
-            {
-              backgroundColor: pillFill,
-              borderColor: pillBorder,
-            },
-            indicator,
-          ]}
-        >
-          <View
-            style={[StyleSheet.absoluteFill, { backgroundColor: pillTint }]}
-          />
-          <LinearGradient
-            colors={[...pillSheen]}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-        </Animated.View>
+        {liquid && AnimatedLiquidGlass ? (
+          <Animated.View style={[styles.pillLiquid, glassPill]}>
+            {/* Frosted at rest; a clear lens with a lit rim while pressed. On a
+                light theme the frosted pill hardly stands out from the bar, so
+                there it wears the lens's rim and shadows at rest too. */}
+            <AnimatedLiquidGlass
+              targetTag={glassTag}
+              cornerRadius={tabBar.radius - EDGE_GAP}
+              dispersion={1}
+              tintColor={pillWash}
+              blurRadius={GLASS_BLUR}
+              refractionHeight={dark ? 0 : PILL_LENS_HEIGHT}
+              refractionAmount={dark ? 0 : PILL_LENS_AMOUNT}
+              highlightOpacity={dark ? 0 : 1}
+              // Light themes: the same border all the way round, at rest and moving.
+              highlightEven={!dark}
+              shadowOpacity={dark ? 0 : 1}
+              innerShadowRadius={dark ? 0 : PILL_INNER_SHADOW}
+              innerShadowOpacity={dark ? 0 : 1}
+              pressedBlurRadius={0}
+              pressedRefractionHeight={PILL_LENS_HEIGHT}
+              pressedRefractionAmount={PILL_LENS_AMOUNT}
+              pressedTintOpacity={0}
+              pressedShadeOpacity={LENS_SHADE}
+              pressedHighlightOpacity={1}
+              pressedShadowOpacity={1}
+              pressedInnerShadowRadius={PILL_INNER_SHADOW}
+              pressedInnerShadowOpacity={1}
+              morphAnimated={!motionOff}
+              animatedProps={pillGlass}
+              style={StyleSheet.absoluteFill}
+            />
+          </Animated.View>
+        ) : (
+          <Animated.View
+            style={[
+              styles.pill,
+              {
+                backgroundColor: pillFill,
+                borderColor: pillBorder,
+              },
+              indicator,
+            ]}
+          >
+            <View
+              style={[StyleSheet.absoluteFill, { backgroundColor: pillTint }]}
+            />
+            <LinearGradient
+              colors={[...pillSheen]}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+          </Animated.View>
+        )}
       </View>
       <View
         accessibilityRole="tablist"
@@ -349,6 +632,10 @@ export function GlassTabBar({
                 });
                 if (!focused && !event.defaultPrevented) {
                   navigateToTab(route.key);
+                } else if (!focused) {
+                  // Refused: the glass pill already left on the tap, so call it back.
+                  goal.set(state.index);
+                  spot.set(withSpring(state.index, GLASS_FOLLOW_SPRING));
                 }
               }}
               onLongPress={() => {
@@ -356,6 +643,18 @@ export function GlassTabBar({
               }}
               onTabX={(x) => saveTabX(index, x)}
               onContentWidth={(width) => saveContent(index, width)}
+              cellStyle={
+                endsStayWide
+                  ? [
+                      styles.tabCell,
+                      {
+                        flexBasis: `${100 / count}%`,
+                        // Only the tabs between the two ends make room.
+                        flexShrink: index === 0 || index === count - 1 ? 0 : 1,
+                      },
+                    ]
+                  : undefined
+              }
             />
           );
           // Middle gap for the raised center button; animates open/closed.
@@ -394,6 +693,26 @@ export function GlassTabBar({
           >
             {shellContent}
           </GlassView>
+        ) : liquid && AnimatedLiquidGlass ? (
+          <View
+            collapsable={false}
+            style={[styles.shell, styles.shellGlass, shellSize]}
+          >
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <AnimatedLiquidGlass
+                targetTag={glassTag}
+                cornerRadius={tabBar.radius}
+                blurRadius={GLASS_BLUR}
+                refractionHeight={BAR_LENS}
+                refractionAmount={BAR_LENS}
+                tintColor={barTint}
+                highlightOpacity={1}
+                highlightEven
+                style={StyleSheet.absoluteFill}
+              />
+            </View>
+            {shellContent}
+          </View>
         ) : (
           <View
             collapsable={false}
@@ -449,6 +768,8 @@ type TabItemProps = {
   onLongPress: () => void;
   onTabX: (x: number) => void;
   onContentWidth: (width: number) => void;
+  /** The tab's place in the row when it is not the usual equal share. */
+  cellStyle?: StyleProp<ViewStyle>;
 };
 
 /**
@@ -466,6 +787,7 @@ function TabItem({
   onLongPress,
   onTabX,
   onContentWidth,
+  cellStyle,
 }: TabItemProps) {
   const active = useSharedValue(highlighted ? 1 : 0);
   const pop = useSharedValue(highlighted ? 1 : 0);
@@ -522,7 +844,7 @@ function TabItem({
         const { x, width } = event.nativeEvent.layout;
         if (width > 0) onTabX(x);
       }}
-      style={styles.tab}
+      style={cellStyle ?? styles.tab}
     >
       <View
         onLayout={(event) => {
@@ -586,6 +908,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // A tab with its width set by the row (see `endsStayWide`).
+  tabCell: {
+    flexGrow: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   label: {
     alignItems: "center",
     justifyContent: "center",
@@ -600,5 +928,9 @@ const styles = StyleSheet.create({
     borderRadius: tabBar.radius - EDGE_GAP,
     borderWidth: 0.5,
     overflow: "hidden",
+  },
+  // The glass pill clips and outlines itself, and its shadow needs room.
+  pillLiquid: {
+    flex: 1,
   },
 });

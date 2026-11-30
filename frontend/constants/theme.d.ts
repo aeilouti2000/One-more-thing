@@ -24,6 +24,8 @@ export type ThemeColors = {
    * The same as `paper`, except in Glass, where `paper` is see-through.
    */
   overlay: string;
+  /** Glass only: the thin light rim of a see-through card. Not set in the other themes. */
+  edge?: string;
   white: string;
   transparent: string;
 };
@@ -57,6 +59,9 @@ export function glassBackdropStyle(accentHex?: string): {
     colorStops: { color: string; positions: string[] }[];
   }[];
 };
+/** Width of the glass theme's card edge, in dp. */
+export const GLASS_CARD_EDGE_WIDTH: number;
+
 export function getCssVars(palette: ThemeColors): Record<string, string>;
 export function normalizeHex(value: string | null | undefined): string | null;
 export function normalizeSurfaceDepth(
@@ -67,6 +72,17 @@ export function hexToHsl(hex: string): { h: number; s: number; l: number };
 export function hslToHex(h: number, s: number, l: number): string;
 /** `color` may be a hex or an "rgba()"; a see-through colour keeps its own alpha too. */
 export function withAlpha(color: string, alpha: number): string;
+/**
+ * The tint for a see-through band over a page: laid at `opacity` over the
+ * page's colour it comes out as `band`, and what scrolls behind shows through.
+ */
+export function bandTintOver(band: string, page: string, opacity: number): string;
+/**
+ * The colour of a pane of coloured glass that looks like `band` over the
+ * page's colour: multiplied with the page it gives `band`, and darker things
+ * behind it come out darker.
+ */
+export function bandGlassOver(band: string, page: string): string;
 
 export function glassFieldStyle(
   scheme: ThemeScheme,

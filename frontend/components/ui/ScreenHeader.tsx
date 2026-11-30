@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "@/components/ui/AppText";
+import { usePinnedHeaderMode } from "@/components/ui/PinnedHeader";
 import { headerActionStyle, iconSize, spacing } from "@/constants/theme";
 import { SyncStatusButton } from "@/features/offline/components/sync-status-button";
 import { useI18n } from "@/providers/LanguageProvider";
@@ -56,34 +57,55 @@ export function ScreenHeader({
   const padTop = (compact ? spacing.lg : spacing.xl) + insets.top;
   const padBottom = compact ? spacing.lg : 28;
   const split = Boolean(splitJoin);
+  // How the page shell holds this header at the top of the screen, if it
+  // does (see PinnedHeader). Held there it spans the screen by itself, so it
+  // does not reach out of the page's padding, and the gap under it belongs to
+  // the page. "band": the same band as when it scrolls with the page.
+  // "glass": it lies on a pane of glass, which is its band; the glass theme's
+  // own header is a little shorter there.
+  const pinned = usePinnedHeaderMode();
 
   return (
     <View
-      className={`overflow-hidden px-4 ${
-        compact ? "pb-4" : "mb-6 pb-7"
-      } ${band}`}
-      style={{
-        paddingTop: padTop,
-        ...(flush ? { marginTop: -spacing.sm } : null),
-        ...(flush || split
-          ? {
-              marginLeft: -(
-                (flush ? spacing.screen : 0) +
-                (splitJoin === "start" ? SPLIT_COVER : 0)
-              ),
-              marginRight: -(
-                (flush ? spacing.screen : 0) +
-                (splitJoin === "end" ? SPLIT_COVER : 0)
-              ),
+      className={
+        pinned === "glass"
+          ? glass
+            ? "px-4"
+            : `px-4 ${compact ? "pb-4" : "pb-7"}`
+          : pinned === "band"
+            ? `overflow-hidden px-4 ${compact ? "pb-4" : "pb-7"} ${band}`
+            : `overflow-hidden px-4 ${compact ? "pb-4" : "mb-6 pb-7"} ${band}`
+      }
+      style={
+        pinned === "glass"
+          ? glass
+            ? { paddingTop: padTop, paddingBottom: spacing.lg }
+            : { paddingTop: padTop }
+          : pinned === "band"
+            ? { paddingTop: padTop }
+            : {
+              paddingTop: padTop,
+              ...(flush ? { marginTop: -spacing.sm } : null),
+              ...(flush || split
+                ? {
+                    marginLeft: -(
+                      (flush ? spacing.screen : 0) +
+                      (splitJoin === "start" ? SPLIT_COVER : 0)
+                    ),
+                    marginRight: -(
+                      (flush ? spacing.screen : 0) +
+                      (splitJoin === "end" ? SPLIT_COVER : 0)
+                    ),
+                  }
+                : null),
+              ...(split
+                ? {
+                    minHeight: padTop + SPLIT_HEADER_BODY + padBottom,
+                    zIndex: 2,
+                  }
+                : null),
             }
-          : null),
-        ...(split
-          ? {
-              minHeight: padTop + SPLIT_HEADER_BODY + padBottom,
-              zIndex: 2,
-            }
-          : null),
-      }}
+      }
     >
       {/* Header sits on accent/deep — keep status icons light. */}
       <StatusBar style="light" />
