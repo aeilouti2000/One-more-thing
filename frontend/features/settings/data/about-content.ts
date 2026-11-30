@@ -12,7 +12,6 @@ export const WHATS_NEW: TranslationKey[] = [
   "whatsNew4",
   "whatsNew5",
   "whatsNew6",
-  "whatsNew7",
 ];
 
 export type AppFeature = {
