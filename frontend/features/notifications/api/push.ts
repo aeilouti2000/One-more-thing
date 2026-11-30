@@ -1,13 +1,14 @@
 import { isRunningInExpoGo } from "expo";
 import { Alert, Platform } from "react-native";
 import "@/features/auth/utils/session-storage";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { getLocale, translate, type Locale } from "@/constants/i18n";
 import {
   CONFIRM_CHANNEL,
   CONFIRM_NOTE_TYPE,
   registerShopAskCategory,
 } from "@/features/notifications/api/shop-ask-actions";
+import { registerShopAskTask } from "@/features/notifications/tasks/shop-ask-task";
 
 const ENABLED_KEY = "omt.push.enabled";
 const TOKEN_KEY = "omt.push.token";
@@ -163,7 +164,7 @@ export async function syncPushRegistration(
         importance: Notifications.AndroidImportance.LOW,
       });
     }
-    await registerShopAskCategory(Notifications);
+    await registerShopAskCategory(Notifications, await registerShopAskTask());
 
     let permission = await readNotificationPermission();
     if (permission === "undetermined" && options.prompt) {
@@ -177,16 +178,40 @@ export async function syncPushRegistration(
     if (!projectId) return "unsupported";
 
     const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    const deviceToken = await readDeviceToken(Notifications);
     const previous = readStoredToken();
-    await api.post("/notifications/devices", {
+    const body = {
       token,
       locale,
       ...(previous && previous !== token ? { previousToken: previous } : {}),
-    });
+    };
+    try {
+      await api.post("/notifications/devices", deviceToken ? { ...body, deviceToken } : body);
+    } catch (error) {
+      // A server from before `deviceToken` refuses unknown fields: register
+      // without it, so notifications still work (without the answer buttons).
+      if (!deviceToken || !(error instanceof ApiError) || error.status !== 400) throw error;
+      await api.post("/notifications/devices", body);
+    }
     writeStoredToken(token);
     return "on";
   } catch {
     return "error";
+  }
+}
+
+/**
+ * Android: the phone's own Firebase token. The server sends "Anything missing?"
+ * straight to Firebase with it, so the answer buttons show on a closed app.
+ * Null on iPhone or when it can't be read (the server then uses Expo only).
+ */
+async function readDeviceToken(Notifications: NonNullable<Awaited<ReturnType<typeof loadNotifications>>>) {
+  if (Platform.OS !== "android") return null;
+  try {
+    const { data } = await Notifications.getDevicePushTokenAsync();
+    return typeof data === "string" && /^[\w:-]{1,512}$/.test(data) ? data : null;
+  } catch {
+    return null;
   }
 }
 

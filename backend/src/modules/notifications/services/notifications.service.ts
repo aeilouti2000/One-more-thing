@@ -1,9 +1,11 @@
-import { Inject, Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable, Logger, OnModuleDestroy, Optional } from "@nestjs/common";
 import {
   NOTIFICATIONS_REPOSITORY,
   type INotificationsRepository,
   type NotificationPrefs,
+  type Recipient,
 } from "../repo/notifications-repo/notifications.repository";
+import { FcmSender, shopAskFcmMessage } from "./fcm-sender";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
@@ -99,11 +101,24 @@ export class NotificationsService implements OnModuleDestroy {
   private readonly receiptTimers = new Set<ReturnType<typeof setTimeout>>();
   private readonly accessToken = process.env.EXPO_ACCESS_TOKEN?.trim() || "";
 
+  private readonly fcm: FcmSender;
+
   constructor(
     @Inject(NOTIFICATIONS_REPOSITORY) private readonly tokens: INotificationsRepository,
-  ) {}
+    @Optional() fcm?: FcmSender,
+  ) {
+    this.fcm = fcm ?? new FcmSender();
+  }
 
-  async register(userId: string, token: string, locale: "en" | "ar", previousToken?: string) {
+  async register(
+    userId: string,
+    token: string,
+    locale: "en" | "ar",
+    previousToken?: string,
+    deviceToken?: string,
+  ) {
+    // iPhones and older Android installs send none: they stay on Expo only.
+    const fcmToken = deviceToken ?? null;
     // The phone's token rotated: drop the old one so it stops getting pushes.
     if (previousToken && previousToken !== token) {
       await this.tokens.deleteForUser(userId, previousToken);
@@ -113,11 +128,12 @@ export class NotificationsService implements OnModuleDestroy {
     if (existing) {
       existing.userId = userId;
       existing.locale = locale;
+      existing.fcmToken = fcmToken;
       await this.tokens.save(existing);
       return { registered: true };
     }
 
-    await this.tokens.insert({ userId, token, locale });
+    await this.tokens.insert({ userId, token, locale, fcmToken });
     return { registered: true };
   }
 
@@ -205,27 +221,66 @@ export class NotificationsService implements OnModuleDestroy {
   }) {
     try {
       const recipients = await this.tokens.findRecipients(input.homeId, input.actorId);
-      const messages: PushMessage[] = recipients
-        .filter((recipient) => recipient.shopping !== false)
-        .map((recipient) => {
+      const data = {
+        type: "shop_ask",
+        homeId: input.homeId,
+        listId: input.listId,
+        askId: input.askId,
+      };
+      const expoMessage = (recipient: Recipient): PushMessage => {
+        const copy = shopAskCopy(recipient.locale, input.actorName);
+        return {
+          to: recipient.token,
+          title: copy.title,
+          body: copy.body,
+          sound: "default",
+          priority: "high",
+          channelId: "list-updates",
+          categoryId: SHOP_ASK_CATEGORY,
+          data,
+        };
+      };
+
+      const wanted = recipients.filter((recipient) => recipient.shopping !== false);
+      // Android 2.9.4+: straight to Firebase, so the answer buttons show on a
+      // closed app. `direct` tells the open app to show it itself.
+      const direct = this.fcm.enabled ? wanted.filter((recipient) => recipient.fcmToken) : [];
+      const viaExpo = wanted.filter((recipient) => !direct.includes(recipient));
+
+      // The rest go to Expo at once: a slow Firebase must not hold them up.
+      const expoSent = this.deliver(viaExpo.map(expoMessage));
+      const results = await Promise.all(
+        direct.map(async (recipient) => {
           const copy = shopAskCopy(recipient.locale, input.actorName);
-          return {
-            to: recipient.token,
-            title: copy.title,
-            body: copy.body,
-            sound: "default",
-            priority: "high",
-            channelId: "list-updates",
-            categoryId: SHOP_ASK_CATEGORY,
-            data: {
-              type: "shop_ask",
-              homeId: input.homeId,
-              listId: input.listId,
-              askId: input.askId,
-            },
-          };
+          const result = await this.fcm.send(
+            shopAskFcmMessage({
+              token: recipient.fcmToken!,
+              title: copy.title,
+              body: copy.body,
+              channelId: "list-updates",
+              categoryId: SHOP_ASK_CATEGORY,
+              data: { ...data, direct: true },
+            }),
+          );
+          return { recipient, result };
+        }),
+      );
+      await expoSent;
+
+      // Not sent through Firebase: Expo still delivers it, without the buttons.
+      const fallback = results.filter((entry) => entry.result !== "sent");
+      await this.deliver(fallback.map((entry) => expoMessage(entry.recipient)));
+
+      const gone = fallback
+        .filter((entry) => entry.result === "unregistered")
+        .map((entry) => entry.recipient.fcmToken!);
+      if (gone.length > 0) {
+        await this.tokens.clearFcmTokens(gone).catch((error: unknown) => {
+          this.logger.warn(
+            `Could not forget Firebase tokens: ${error instanceof Error ? error.message : "unknown"}`,
+          );
         });
-      await this.deliver(messages);
+      }
     } catch (error) {
       this.logger.warn(
         `Could not send shop question: ${error instanceof Error ? error.message : "unknown"}`,

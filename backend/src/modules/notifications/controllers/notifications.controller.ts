@@ -12,7 +12,13 @@ export class NotificationsController {
 
   @Post("devices")
   register(@CurrentUser() user: User, @Body() body: PushTokenDto) {
-    return this.notifications.register(user.id, body.token, body.locale, body.previousToken);
+    return this.notifications.register(
+      user.id,
+      body.token,
+      body.locale,
+      body.previousToken,
+      body.deviceToken,
+    );
   }
 
   @Get("preferences")

@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { switchHome } from "@/features/homes/api/homes";
 import { useHousehold } from "@/features/homes/hooks/use-household";
 import { writeStoredListId } from "@/features/items/utils/list-storage";
@@ -8,8 +8,11 @@ import { refreshShopAsksIfShown, resetShopAsks } from "@/features/items/hooks/us
 import { emitFocusList, emitListChanged } from "@/features/items/utils/list-sync";
 import {
   handleShopAskAction,
+  isDirectShopAsk,
   isShopAskAction,
+  presentDirectShopAsk,
 } from "@/features/notifications/api/shop-ask-actions";
+import { registerShopAskTask } from "@/features/notifications/tasks/shop-ask-task";
 import {
   canUsePush,
   clearPresentedNotifications,
@@ -108,6 +111,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       if (cancelled || !Notifications) return;
       received = Notifications.addNotificationReceivedListener((event) => {
         emitListChanged();
+        // Sent straight through Firebase: the phone doesn't show it while the
+        // app is open, so post it here, with the answer buttons.
+        if (isDirectShopAsk(event.request.content)) {
+          void presentDirectShopAsk(Notifications, event.request.content);
+        }
         // "Anything missing?" just arrived: show its card without waiting.
         const data = (event.request.content.data ?? {}) as Record<string, unknown>;
         if (data.type === "shop_ask" && typeof data.homeId === "string") {
@@ -117,6 +125,14 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       response = Notifications.addNotificationResponseReceivedListener((event) => {
         // An answer given on the notification itself: no screen to open.
         if (isShopAskAction(event)) {
+          // On Android, an answer given while the app is in the background
+          // goes to the background task (shop-ask-task.ts) as well; let it send.
+          if (Platform.OS === "android" && AppState.currentState !== "active") {
+            void registerShopAskTask().then((background) => {
+              if (!background) void handleShopAskAction(Notifications, event);
+            });
+            return;
+          }
           void handleShopAskAction(Notifications, event);
           return;
         }

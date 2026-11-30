@@ -15,6 +15,13 @@ export class PushTokenDto {
   @MaxLength(200)
   @Matches(/^Expo(nent)?PushToken\[[^\]]+\]$/)
   previousToken?: string;
+
+  /** Android only: the phone's Firebase token, for pushes sent straight to Firebase. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  @Matches(/^[\w:-]+$/)
+  deviceToken?: string;
 }
 
 export class RemovePushTokenDto {

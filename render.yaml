@@ -40,3 +40,6 @@ services:
         generateValue: true
       - key: EXPO_ACCESS_TOKEN
         sync: false
+      # Firebase service-account key (JSON or base64) for answer buttons on Android.
+      - key: FCM_SERVICE_ACCOUNT
+        sync: false

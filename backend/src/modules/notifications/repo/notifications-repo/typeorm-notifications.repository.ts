@@ -26,7 +26,7 @@ export class TypeormNotificationsRepository implements INotificationsRepository 
     return this.tokens.save(token);
   }
 
-  async insert(input: { userId: string; token: string; locale: string }) {
+  async insert(input: { userId: string; token: string; locale: string; fcmToken: string | null }) {
     // Upsert: the app can register the same token twice at once (start + language change).
     await this.tokens.upsert(input, ["token"]);
   }
@@ -45,6 +45,7 @@ export class TypeormNotificationsRepository implements INotificationsRepository 
       .where("member.homeId = :homeId", { homeId })
       .select("token.token", "token")
       .addSelect("token.locale", "locale")
+      .addSelect("token.fcmToken", "fcmToken")
       .addSelect("person.notifyAdded", "added")
       .addSelect("person.notifyUrgent", "urgent")
       .addSelect("person.notifyDue", "due")
@@ -84,6 +85,15 @@ export class TypeormNotificationsRepository implements INotificationsRepository 
     if (typeof patch.later === "boolean") update.notifyLater = patch.later;
     if (Object.keys(update).length > 0) await this.users.update(userId, update);
     return this.getPrefs(userId);
+  }
+
+  async clearFcmTokens(fcmTokens: string[]) {
+    await this.tokens
+      .createQueryBuilder()
+      .update()
+      .set({ fcmToken: null })
+      .where("fcm_token IN (:...gone)", { gone: fcmTokens })
+      .execute();
   }
 
   async deleteTokens(tokens: string[]) {

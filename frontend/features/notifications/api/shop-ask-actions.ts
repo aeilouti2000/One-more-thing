@@ -10,6 +10,15 @@ import {
 import { refreshShopAsksIfShown } from "@/features/items/hooks/use-shop-asks";
 import { emitListChanged } from "@/features/items/utils/list-sync";
 import { splitNames } from "@/features/notifications/api/shop-ask-names";
+import {
+  contentData,
+  forgetAnswer,
+  isAnswered,
+  markAnswered,
+  type ContentLike,
+} from "@/features/notifications/api/shop-ask-payload";
+
+export { isDirectShopAsk } from "@/features/notifications/api/shop-ask-payload";
 
 type NotificationsModule = typeof import("expo-notifications");
 
@@ -18,16 +27,16 @@ export const CONFIRM_CHANNEL = "list-confirmations";
 /** Marks the short note that confirms an answer sent from a notification. */
 export const CONFIRM_NOTE_TYPE = "shop_ask_confirm";
 
-type ResponseLike = {
+export type ResponseLike = {
   actionIdentifier: string;
   userText?: string;
-  notification: { request: { identifier: string; content: { data?: unknown } } };
+  notification: { request: { identifier: string; content: ContentLike } };
 };
 
 type AskData = { askId: string; homeId: string | null };
 
 function askData(response: ResponseLike): AskData | null {
-  const data = (response.notification.request.content.data ?? {}) as Record<string, unknown>;
+  const data = contentData(response.notification?.request?.content ?? {});
   if (data.type !== "shop_ask" || typeof data.askId !== "string") return null;
   return { askId: data.askId, homeId: typeof data.homeId === "string" ? data.homeId : null };
 }
@@ -42,23 +51,21 @@ export function isShopAskAction(response: ResponseLike) {
 }
 
 /**
- * Whether an answer button brings the app to the front.
- *
- * On iPhone the answer is sent in the background and the app stays closed. On
- * Android that only works while the app is still in memory: once the system
- * has closed it, nothing runs and the answer would be lost without a word. So
- * on Android the button opens the app, which then sends the answer. (Sending
- * it from a closed Android app needs a background task, i.e. expo-task-manager
- * and a new build.)
- */
-const OPENS_APP = Platform.OS === "android";
-
-/**
  * Puts the two answers on the notification: a text field to add an item, and
  * "Nothing, thanks". Registered again when the language changes, so the
  * buttons read in the app's language.
+ *
+ * On iPhone the answer is sent in the background and the app stays closed. On
+ * Android a closed app only runs code through the background task
+ * (shop-ask-task.ts), so `background` says whether it is registered. Without
+ * it (an APK older than 2.9.4) the button opens the app, which then sends the
+ * answer; otherwise the answer would be lost without a word.
  */
-export async function registerShopAskCategory(Notifications: NotificationsModule) {
+export async function registerShopAskCategory(
+  Notifications: NotificationsModule,
+  background: boolean,
+) {
+  const opensApp = Platform.OS === "android" && !background;
   try {
     await Notifications.setNotificationCategoryAsync(SHOP_ASK_CATEGORY, [
       {
@@ -68,21 +75,18 @@ export async function registerShopAskCategory(Notifications: NotificationsModule
           submitButtonTitle: translate("shopAskSend"),
           placeholder: translate("shopAskAddPlaceholder"),
         },
-        options: { opensAppToForeground: OPENS_APP },
+        options: { opensAppToForeground: opensApp },
       },
       {
         identifier: SHOP_ASK_ACTION_NOTHING,
         buttonTitle: translate("shopAskNothing"),
-        options: { opensAppToForeground: OPENS_APP },
+        options: { opensAppToForeground: opensApp },
       },
     ]);
   } catch {
     // Without the buttons the notification still opens the list when tapped.
   }
 }
-
-/** Taps already answered (the same response can arrive by two routes). */
-const answered = new Set<string>();
 
 /**
  * Answers the question straight from the notification, without opening the
@@ -96,8 +100,8 @@ export async function handleShopAskAction(
   if (!data) return;
   const id = response.notification.request.identifier;
   const key = `${id}:${response.actionIdentifier}:${response.userText ?? ""}`;
-  if (answered.has(key)) return;
-  answered.add(key);
+  if (isAnswered(key)) return;
+  markAnswered(key);
 
   // Action buttons don't clear the notification by themselves.
   const dismiss = () => Notifications.dismissNotificationAsync(id).catch(() => undefined);
@@ -108,14 +112,14 @@ export async function handleShopAskAction(
     if (!result.error || result.gone) await dismiss();
     else {
       // Not sent (offline, a sleeping server): say so, and let a second tap try again.
-      answered.delete(key);
+      forgetAnswer(key);
       await notify(Notifications, translate("shopAskReplyFailedNotice"));
     }
   } else {
     const names = splitNames(response.userText ?? "");
     // An empty reply: nothing to add, but the notification must stop waiting.
     if (names.length === 0) {
-      answered.delete(key);
+      forgetAnswer(key);
       await dismiss();
       return;
     }
@@ -137,6 +141,33 @@ export async function handleShopAskAction(
 
   emitListChanged();
   if (data.homeId) refreshShopAsksIfShown(data.homeId);
+}
+
+/**
+ * "Anything missing?" sent straight through Firebase (`direct`) is drawn by the
+ * phone only while the app is closed. With the app open, nothing shows, so the
+ * app posts the same notification itself, with the answer buttons.
+ */
+export async function presentDirectShopAsk(
+  Notifications: NotificationsModule,
+  content: { title?: string | null; body?: string | null } & ContentLike,
+) {
+  // Without `direct`, so this copy isn't posted again when it arrives.
+  const data = { ...contentData(content) };
+  delete data.direct;
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: content.title ?? "",
+        body: content.body ?? "",
+        data,
+        categoryIdentifier: SHOP_ASK_CATEGORY,
+      },
+      trigger: { channelId: "list-updates" },
+    });
+  } catch {
+    // The card on the list still shows the question.
+  }
 }
 
 /** A quiet note in place of the question, so the answer is seen to have landed (or not). */
