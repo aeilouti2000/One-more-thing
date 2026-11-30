@@ -3,12 +3,16 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import type { ViewHandle } from "@/lib/native-refs";
 import { StyleSheet, View } from "react-native";
 import { useDragOverlay } from "@/components/ui/DragOverlay";
+import { useScreenScroll, type ScreenScroll } from "@/components/ui/Screen";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
+  measure,
   runOnJS,
+  scrollTo,
   useAnimatedReaction,
   useAnimatedStyle,
+  useFrameCallback,
   useSharedValue,
   withTiming,
   type SharedValue,
@@ -22,6 +26,10 @@ const SHIFT_MS = 160;
 const SETTLE_MS = 150;
 /** Used until a row has been measured; replaced by the last real height seen. */
 const FIRST_HEIGHT_GUESS = 48;
+/** How close to the visible top or bottom a dragged row starts scrolling the page. */
+const EDGE_ZONE = 90;
+/** Scroll speed at the very edge, in points per 60 fps frame. */
+const EDGE_MAX_SPEED = 14;
 
 type ReorderableListProps = {
   items: Purchase[];
@@ -134,6 +142,23 @@ export function ReorderableList({
   /** The row hidden under the floating copy while it is dragged. */
   const hiddenId = useSharedValue("");
   const layout = useSharedValue<ListLayout>(EMPTY_LAYOUT);
+  const scroll = useScreenScroll();
+  /** Finger's place on screen, for scrolling at the edges. */
+  const fingerY = useSharedValue(-1);
+  /** Page scroll at drag start, and how far the page has scrolled since. */
+  const scrollStart = useSharedValue(0);
+  const scrollShift = useSharedValue(0);
+  const edgeScroll = useEdgeScroll({
+    scroll,
+    fingerY,
+    dragY,
+    scrollStart,
+    scrollShift,
+    activeIndex,
+    targetIndex,
+    settling,
+    layout,
+  });
 
   useLayoutEffect(() => {
     rowsRef.current = rows;
@@ -203,6 +228,7 @@ export function ReorderableList({
   function beginDrag(id: string) {
     committed.current = false;
     dragging.current = true;
+    edgeScroll.setActive(true);
     onDragChangeRef.current?.(true);
     const index = rowsRef.current.findIndex((item) => item.id === id);
     const purchase = rowsRef.current[index];
@@ -239,12 +265,14 @@ export function ReorderableList({
       onReorderRef.current(next.map((item) => item.id));
     }
     dragging.current = false;
+    edgeScroll.setActive(false);
     rowsRef.current = next;
     onDragChangeRef.current?.(false);
     setRows(next);
     overlay.dismiss();
     dragX.set(0);
     dragY.set(0);
+    scrollShift.set(0);
     settling.set(false);
   }
 
@@ -261,6 +289,7 @@ export function ReorderableList({
           id={purchase.id}
           firstTop={firstLayout.tops[index] ?? 0}
           dragY={dragY}
+          scrollShift={scrollShift}
           shown={overlay.shown}
           hiddenId={hiddenId}
           activeIndex={activeIndex}
@@ -281,6 +310,10 @@ export function ReorderableList({
                 id={purchase.id}
                 dragX={dragX}
                 dragY={dragY}
+                fingerY={fingerY}
+                scroll={scroll}
+                scrollStart={scrollStart}
+                scrollShift={scrollShift}
                 activeIndex={activeIndex}
                 targetIndex={targetIndex}
                 settling={settling}
@@ -307,6 +340,7 @@ function ReorderRow({
   id,
   firstTop,
   dragY,
+  scrollShift,
   shown,
   hiddenId,
   activeIndex,
@@ -319,6 +353,7 @@ function ReorderRow({
   id: string;
   firstTop: number;
   dragY: SharedValue<number>;
+  scrollShift: SharedValue<number>;
   shown: SharedValue<number>;
   hiddenId: SharedValue<string>;
   activeIndex: SharedValue<number>;
@@ -369,7 +404,10 @@ function ReorderRow({
       activeIndex.value >= 0 && layout.value.index[id] === activeIndex.value;
     const hidden = hiddenId.value === id && shown.value > 0;
     return {
-      transform: [{ translateY: draggingThis ? top.value + dragY.value : top.value }],
+      // dragY follows the finger on screen; the page under it has scrolled by scrollShift.
+      transform: [
+        { translateY: draggingThis ? top.value + dragY.value + scrollShift.value : top.value },
+      ],
       zIndex: draggingThis ? 20 : 0,
       // A shadow would show through a glass row.
       elevation: glass ? 0 : draggingThis && !hidden ? 12 : 0,
@@ -400,6 +438,10 @@ function DragHandle({
   id,
   dragX,
   dragY,
+  fingerY,
+  scroll,
+  scrollStart,
+  scrollShift,
   activeIndex,
   targetIndex,
   settling,
@@ -414,6 +456,10 @@ function DragHandle({
   id: string;
   dragX: SharedValue<number>;
   dragY: SharedValue<number>;
+  fingerY: SharedValue<number>;
+  scroll: ScreenScroll | null;
+  scrollStart: SharedValue<number>;
+  scrollShift: SharedValue<number>;
   activeIndex: SharedValue<number>;
   targetIndex: SharedValue<number>;
   settling: SharedValue<boolean>;
@@ -439,17 +485,21 @@ function DragHandle({
     const begin = () => callbacks.current.onBegin();
     const commitDrag = (from: number, to: number) => callbacks.current.onCommit(from, to);
     const longPress = () => callbacks.current.onLongPress?.();
+    const scrollOffset = scroll?.offset;
 
     return Gesture.Exclusive(
       Gesture.Pan()
         .activeOffsetY([-8, 8])
-        .onStart(() => {
+        .onStart((event) => {
           "worklet";
           if (settling.value) return;
           const row = layout.value.index[id];
           if (row === undefined) return;
           dragX.set(0);
           dragY.set(0);
+          fingerY.set(event.absoluteY);
+          scrollStart.set(scrollOffset?.value ?? 0);
+          scrollShift.set(0);
           hiddenId.set(id);
           activeIndex.set(row);
           targetIndex.set(row);
@@ -460,7 +510,12 @@ function DragHandle({
           if (settling.value || activeIndex.value < 0) return;
           dragX.set(event.translationX);
           dragY.set(event.translationY);
-          const next = computeTarget(activeIndex.value, event.translationY, layout.value);
+          fingerY.set(event.absoluteY);
+          const next = computeTarget(
+            activeIndex.value,
+            event.translationY + scrollShift.value,
+            layout.value,
+          );
           if (next !== targetIndex.value) targetIndex.set(next);
         })
         .onFinalize((event, success) => {
@@ -468,9 +523,13 @@ function DragHandle({
           if (activeIndex.value < 0 || settling.value) return;
           settling.set(true);
           const from = activeIndex.value;
-          const to = success ? computeTarget(from, event.translationY, layout.value) : from;
+          const shift = scrollShift.value;
+          const to = success
+            ? computeTarget(from, event.translationY + shift, layout.value)
+            : from;
           targetIndex.set(to);
-          const dest = settleOffset(from, to, layout.value);
+          // The floating copy is on screen, the slot is in the scrolled page.
+          const dest = settleOffset(from, to, layout.value) - shift;
           dragX.set(withTiming(0, {
             duration: SETTLE_MS,
             easing: Easing.out(Easing.cubic),
@@ -513,7 +572,21 @@ function DragHandle({
         }),
     );
     // Shared values are stable. JS callbacks are read through the ref at call time.
-  }, [activeIndex, dragX, dragY, hiddenId, id, layout, settling, shown, targetIndex]);
+  }, [
+    activeIndex,
+    dragX,
+    dragY,
+    fingerY,
+    hiddenId,
+    id,
+    layout,
+    scroll?.offset,
+    scrollShift,
+    scrollStart,
+    settling,
+    shown,
+    targetIndex,
+  ]);
   /* eslint-enable react-hooks/refs */
 
   return (
@@ -539,4 +612,62 @@ function StaticHandle() {
       <Ionicons name="reorder-three" size={22} color={colors.muted} />
     </View>
   );
+}
+
+/**
+ * While a row is dragged near the visible top or bottom of the page, scrolls
+ * the page, faster the closer the finger gets to the edge. Runs on the UI
+ * thread every frame while active, so it keeps going while the finger holds
+ * still. Without a screen scroll view it does nothing.
+ */
+function useEdgeScroll({
+  scroll,
+  fingerY,
+  dragY,
+  scrollStart,
+  scrollShift,
+  activeIndex,
+  targetIndex,
+  settling,
+  layout,
+}: {
+  scroll: ScreenScroll | null;
+  fingerY: SharedValue<number>;
+  dragY: SharedValue<number>;
+  scrollStart: SharedValue<number>;
+  scrollShift: SharedValue<number>;
+  activeIndex: SharedValue<number>;
+  targetIndex: SharedValue<number>;
+  settling: SharedValue<boolean>;
+  layout: SharedValue<ListLayout>;
+}) {
+  const ref = scroll?.ref;
+  const contentHeight = scroll?.contentHeight;
+  const edgeTop = scroll?.edgeTop ?? 0;
+  const edgeBottom = scroll?.edgeBottom ?? 0;
+  return useFrameCallback((frame) => {
+    "worklet";
+    if (!ref || !contentHeight) return;
+    if (activeIndex.value < 0 || settling.value || fingerY.value < 0) return;
+    const box = measure(ref);
+    if (!box) return;
+    const top = box.pageY + edgeTop;
+    const bottom = box.pageY + box.height - edgeBottom;
+    const finger = fingerY.value;
+    let push = 0;
+    if (finger < top + EDGE_ZONE) push = -Math.min(1, (top + EDGE_ZONE - finger) / EDGE_ZONE);
+    else if (finger > bottom - EDGE_ZONE)
+      push = Math.min(1, (finger - (bottom - EDGE_ZONE)) / EDGE_ZONE);
+    if (push === 0) return;
+    const frames = Math.min(3, (frame.timeSincePreviousFrame ?? 16) / 16);
+    const speed = push * Math.abs(push) * EDGE_MAX_SPEED * frames;
+    const max = Math.max(0, contentHeight.value - box.height);
+    const now = scrollStart.value + scrollShift.value;
+    const next = Math.max(0, Math.min(max, now + speed));
+    if (Math.abs(next - now) < 0.5) return;
+    scrollTo(ref, 0, next, false);
+    scrollShift.set(next - scrollStart.value);
+    const to = computeTarget(activeIndex.value, dragY.value + scrollShift.value, layout.value);
+    if (to !== targetIndex.value) targetIndex.set(to);
+  }, false);
 }
