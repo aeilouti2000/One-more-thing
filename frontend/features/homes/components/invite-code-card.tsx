@@ -4,6 +4,7 @@ import * as Haptics from "expo-haptics";
 import { Pressable, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { GlassRim } from "@/components/ui/LiquidSurfaces";
+import { useIconTileColors } from "@/features/settings/components/settings-ui";
 import { cardLift, GLASS_CARD_EDGE_WIDTH, withAlpha } from "@/constants/theme";
 import { shareNeededText } from "@/features/items/utils/share-list";
 import { useI18n } from "@/providers/LanguageProvider";
@@ -19,6 +20,11 @@ export function InviteCodeCard({ code, homeName, onCopied }: InviteCodeCardProps
   const { t, isRTL } = useI18n();
   const { colors, glass, scheme } = useTheme();
   const dark = scheme === "dark";
+  const peopleTile = useIconTileColors(
+    "people-outline",
+    withAlpha(colors.accentText, dark ? 0.16 : 0.1),
+    colors.accentText,
+  );
 
   async function copyCode() {
     try {
@@ -52,10 +58,10 @@ export function InviteCodeCard({ code, homeName, onCopied }: InviteCodeCardProps
       >
         <View
           className="h-11 w-11 items-center justify-center rounded-2xl"
-          style={{ backgroundColor: withAlpha(colors.accentText, dark ? 0.16 : 0.1) }}
+          style={{ backgroundColor: peopleTile.tile }}
         >
           <GlassRim radius={16} thin />
-          <Ionicons name="people-outline" size={22} color={colors.accentText} />
+          <Ionicons name="people-outline" size={22} color={peopleTile.icon} />
         </View>
         <View className="min-w-0 flex-1">
           <AppText
