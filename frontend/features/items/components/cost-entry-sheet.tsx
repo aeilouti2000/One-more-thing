@@ -3,7 +3,8 @@ import { productLines, useProducts } from "@/features/sync/products";
 import { InlinePane, useReverseRows } from "@/components/ui/InlinePane";
 import { caretColors, caretGap } from "@/constants/text";
 import { usePurchasesData } from "@/features/items/hooks/use-purchases";
-import { lastPrice } from "@/features/items/utils/insights";
+import { lastPrice, type RememberedPrice } from "@/features/items/utils/insights";
+import { rememberedPriceLabel } from "@/features/items/utils/price-label";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -68,7 +69,8 @@ function itemsIdentity(items: CostSheetItem[]) {
   return items.map((item) => `${item.id}:${item.name}`).join("|");
 }
 
-type LastPrices = Record<string, { cost: number; each: number | null; boughtAt: string }>;
+type LastPrice = RememberedPrice & { boughtAt: string };
+type LastPrices = Record<string, LastPrice>;
 
 function costValues(items: CostSheetItem[], lastPrices: LastPrices, currency: string) {
   const next: Record<string, string> = {};
@@ -364,7 +366,7 @@ function LastPriceCaption({
   last,
   currency,
 }: {
-  last: { cost: number; each: number | null; boughtAt: string } | undefined;
+  last: LastPrice | undefined;
   currency: string;
 }) {
   const { t, locale } = useI18n();
@@ -376,11 +378,8 @@ function LastPriceCaption({
         day: "numeric",
         month: "short",
       }).format(at);
-  // Several pieces: say what one cost, which is what was remembered.
-  const amount =
-    last.each !== null && last.each !== last.cost
-      ? t("priceEach", { price: formatMoney(last.each, currency) })
-      : formatMoney(last.cost, currency);
+  // Say the rate that was remembered: one piece, a kilo or a litre.
+  const amount = rememberedPriceLabel(last, currency, t);
   return (
     <AppText className="text-xs text-cove-muted">
       {t("lastPriceHint", { amount, date: when })}

@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { getLocale, translate, type Locale } from "@/constants/i18n";
 import {
   CONFIRM_CHANNEL,
+  CONFIRM_NOTE_TYPE,
   registerShopAskCategory,
 } from "@/features/notifications/api/shop-ask-actions";
 
@@ -51,6 +52,39 @@ export async function loadNotifications() {
     return Notifications;
   } catch {
     return null;
+  }
+}
+
+/** How long a fresh "answer sent" note stays when the app opens, so it can still be read. */
+const CONFIRM_NOTE_KEEP_MS = 30_000;
+
+/**
+ * Clears the app's notifications from the phone's tray. Called when the app
+ * opens or comes back to the front: the list is refreshed then, so the
+ * notifications have nothing left to say. A note confirming an answer sent
+ * from a notification moments ago stays (on Android its button opens the app).
+ */
+export async function clearPresentedNotifications() {
+  const Notifications = await loadNotifications();
+  if (!Notifications) return;
+  try {
+    const shown = await Notifications.getPresentedNotificationsAsync();
+    const now = Date.now();
+    await Promise.all(
+      shown
+        .filter((notification) => {
+          const data = (notification.request.content.data ?? {}) as Record<string, unknown>;
+          const fresh = now - notification.date < CONFIRM_NOTE_KEEP_MS;
+          return !(data.type === CONFIRM_NOTE_TYPE && fresh);
+        })
+        .map((notification) =>
+          Notifications.dismissNotificationAsync(notification.request.identifier).catch(
+            () => undefined,
+          ),
+        ),
+    );
+  } catch {
+    // Nothing to clear, or the tray can't be read: the notifications just stay.
   }
 }
 

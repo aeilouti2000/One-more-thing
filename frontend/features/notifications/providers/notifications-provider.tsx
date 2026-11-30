@@ -12,6 +12,7 @@ import {
 } from "@/features/notifications/api/shop-ask-actions";
 import {
   canUsePush,
+  clearPresentedNotifications,
   loadNotifications,
   readPushEnabled,
   syncPushRegistration,
@@ -79,10 +80,16 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   // Another person signed in on this phone: the last one's questions go.
   useEffect(() => resetShopAsks, [userId]);
 
+  // Opening the app (by tapping a notification or not) clears its notifications.
+  useEffect(() => {
+    if (AppState.currentState === "active") void clearPresentedNotifications();
+  }, []);
+
   // Retry a failed registration, and pick up permission granted in phone settings.
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
+      void clearPresentedNotifications();
       emitListChanged();
       if (status.current !== "on") void sync();
     });

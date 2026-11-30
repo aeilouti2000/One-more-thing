@@ -15,6 +15,8 @@ type NotificationsModule = typeof import("expo-notifications");
 
 /** A quiet channel for "Added: Lemons": it confirms without a sound. */
 export const CONFIRM_CHANNEL = "list-confirmations";
+/** Marks the short note that confirms an answer sent from a notification. */
+export const CONFIRM_NOTE_TYPE = "shop_ask_confirm";
 
 type ResponseLike = {
   actionIdentifier: string;
@@ -141,7 +143,12 @@ export async function handleShopAskAction(
 async function notify(Notifications: NotificationsModule, body: string) {
   try {
     await Notifications.scheduleNotificationAsync({
-      content: { title: translate("appName"), body, sound: false },
+      content: {
+        title: translate("appName"),
+        body,
+        sound: false,
+        data: { type: CONFIRM_NOTE_TYPE },
+      },
       trigger: { channelId: CONFIRM_CHANNEL },
     });
   } catch {

@@ -2,8 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { useCategoryLabeler } from "@/features/items/providers/categories-provider";
-import { formatMoney } from "@/features/items/utils/currency";
 import type { ItemSuggestion } from "@/features/items/utils/insights";
+import { rememberedPriceLabel } from "@/features/items/utils/price-label";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -42,7 +42,11 @@ export function ItemSuggestions({
         const detail = [
           categoryLabel(suggestion.category),
           showPrices && suggestion.lastCost !== null
-            ? formatMoney(suggestion.lastCost, currency)
+            ? rememberedPriceLabel(
+                { cost: suggestion.lastCost, each: suggestion.lastCost, per: suggestion.lastPer },
+                currency,
+                t,
+              )
             : null,
         ]
           .filter(Boolean)
