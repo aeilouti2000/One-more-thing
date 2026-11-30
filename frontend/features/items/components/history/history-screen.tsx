@@ -918,9 +918,13 @@ function SlideRow({
   useEffect(() => {
     shownRows.add(rowKey);
   }, [rowKey]);
+  // Each fading layer is drawn as one picture first, then faded. Without
+  // this a card's shadow shows through the half-see-through card as a dark
+  // ring while it fades (most visible in the light theme).
   return (
-    <Animated.View style={slide}>
+    <Animated.View needsOffscreenAlphaCompositing style={slide}>
       <Animated.View
+        needsOffscreenAlphaCompositing
         entering={fresh && !motionOff ? FadeIn.duration(ROW_FADE_MS).delay(Math.min(index, 10) * 30) : undefined}
       >
         {children}

@@ -270,6 +270,9 @@ const SetCard = memo(function SetCard({
 
   return (
     <Animated.View
+      // Fade the card as one picture, so its shadow does not show through
+      // the half-see-through card as a dark ring.
+      needsOffscreenAlphaCompositing
       entering={
         motionOff
           ? undefined

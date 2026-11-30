@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "@/components/ui/AppText";
 import { usePinnedHeaderMode } from "@/components/ui/PinnedHeader";
+import { TabFadeView } from "@/components/ui/TabTransition";
 import { headerActionStyle, iconSize, spacing } from "@/constants/theme";
 import { SyncStatusButton } from "@/features/offline/components/sync-status-button";
 import { useI18n } from "@/providers/LanguageProvider";
@@ -110,7 +111,10 @@ export function ScreenHeader({
       {/* Header sits on accent/deep — keep status icons light. */}
       <StatusBar style="light" />
 
-      <View
+      {/* The header's text and buttons: in a tab they fade with the tab
+          switch, while the band they sit on stays solid. A plain View
+          everywhere else. */}
+      <TabFadeView
         className={`flex-row justify-between gap-3 ${
           children || icon || split ? "items-center" : "items-start"
         }`}
@@ -163,8 +167,8 @@ export function ScreenHeader({
         {/* Only there while offline or while changes wait to be sent. */}
         <SyncStatusButton />
         {right}
-      </View>
-      {footer ? <View className="mt-4">{footer}</View> : null}
+      </TabFadeView>
+      {footer ? <TabFadeView className="mt-4">{footer}</TabFadeView> : null}
     </View>
   );
 }
