@@ -74,3 +74,32 @@ export function subscribeSwipeActions(listener: (prefs: SwipeActionPrefs) => voi
     listeners.delete(listener);
   };
 }
+
+const LONG_SWIPE_KEY = "one-more-thing.long-swipe-opens-list";
+const longSwipeListeners = new Set<(on: boolean) => void>();
+
+/** Pulling a card past half opens the list on that side. On unless turned off. */
+export function readLongSwipeOpensList(): boolean {
+  try {
+    return storage()?.getItem(LONG_SWIPE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function writeLongSwipeOpensList(on: boolean) {
+  try {
+    storage()?.setItem(LONG_SWIPE_KEY, on ? "on" : "off");
+  } catch {
+    // Keep the in-memory choice when persistence is unavailable.
+  }
+  for (const listener of longSwipeListeners) listener(on);
+  return on;
+}
+
+export function subscribeLongSwipeOpensList(listener: (on: boolean) => void) {
+  longSwipeListeners.add(listener);
+  return () => {
+    longSwipeListeners.delete(listener);
+  };
+}
