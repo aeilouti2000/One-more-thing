@@ -1,0 +1,104 @@
+---
+import "../styles/site.css";
+import "../styles/app-screens.css";
+import "../styles/narrow.css";
+import "../styles/pages.css";
+import Sprite from "../components/Sprite.astro";
+import { href, makeT, type Locale } from "../i18n";
+import { API_URL, APP_NAME, SUPPORT_EMAIL } from "../site";
+
+interface Props {
+  locale: Locale;
+  /** The page's own path part ("plans"), empty for the home page. Used for the language link. */
+  page?: string;
+  title?: string;
+  description?: string;
+}
+
+const { locale, page = "", title, description } = Astro.props;
+const t = makeT(locale);
+const other: Locale = locale === "ar" ? "en" : "ar";
+const tagline = t("The shared shopping list for two", "قائمة التسوّق المشتركة لشخصين");
+const fullTitle = title ? `${title} · ${APP_NAME}` : `${APP_NAME}: ${tagline}`;
+const about =
+  description ??
+  t(
+    "One More Thing is the shared shopping list for two. When one of you adds something, it's on the other phone at once.",
+    "One More Thing قائمة تسوّق مشتركة لشخصين. ما يضيفه أحدكما يظهر على هاتف الآخر فوراً.",
+  );
+const home = href(locale);
+const lookLabel = t("Switch between Midnight and Daylight", "التبديل بين المظهر الليلي والنهاري");
+---
+
+<!doctype html>
+<html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={about} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={about} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/png" href="/app-icon-dark.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- Without scripts nothing would fade in, so everything is simply shown. -->
+    <noscript>
+      <style>
+        .rv, .late, .chat .bub, .nt, .ans { opacity: 1 !important; transform: none !important; }
+      </style>
+    </noscript>
+  </head>
+  <body class="site" id="site" dir={locale === "ar" ? "rtl" : "ltr"} data-look="midnight" data-api={API_URL}>
+    <!-- Runs before the page is painted, so the right look is there from the first frame. -->
+    <script is:inline>
+      (() => {
+        let look = null;
+        try { look = localStorage.getItem("look"); } catch {}
+        if (look !== "day" && look !== "midnight") look = matchMedia("(prefers-color-scheme:light)").matches ? "day" : "midnight";
+        document.body.dataset.look = look;
+      })();
+    </script>
+    <Sprite />
+
+    <nav class="nv" id="nv">
+      <div class="wrap">
+        <a class="brand" href={home}><svg><use href="#logo"></use></svg><span>{APP_NAME}</span></a>
+        <span class="sp"></span>
+        <a href={href(locale, "plans")}>{t("Plans", "الخطط")}</a>
+        <a class="lang" href={href(other, page)} lang={other} data-short={other === "ar" ? "عربي" : "EN"}>{other === "ar" ? "العربية" : "English"}</a>
+        <button class="look" id="look" type="button" aria-label={lookLabel} title={lookLabel}>
+          <svg class="ic to-day"><use href="#i-sunny-outline"></use></svg>
+          <svg class="ic to-mid"><use href="#i-moon-outline"></use></svg>
+        </button>
+        <a class="go" href={`${home}#get`}>{t("Get the app", "نزّل التطبيق")}</a>
+      </div>
+    </nav>
+
+    <slot />
+
+    <footer class="foot">
+      <div class="wrap">
+        <div class="row">
+          <a class="brand" href={home}><svg><use href="#logo"></use></svg><span>{APP_NAME}</span></a>
+          <nav>
+            <a href={href(locale, "plans")}>{t("Plans", "الخطط")}</a>
+            <a href={href(locale, "support")}>{t("Support", "الدعم")}</a>
+            <a href={href(locale, "whats-new")}>{t("What's new", "ما الجديد")}</a>
+            <a href={href(locale, "privacy")}>{t("Privacy", "الخصوصية")}</a>
+            <a href={href(locale, "terms")}>{t("Terms", "الشروط")}</a>
+            <a href={href(locale, "delete-account")}>{t("Delete account", "حذف الحساب")}</a>
+          </nav>
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{t("Contact", "تواصل معنا")}</a>
+        </div>
+        <p class="legal">© {new Date().getFullYear()} {APP_NAME}</p>
+      </div>
+    </footer>
+
+    <script>
+      import "../scripts/common.ts";
+    </script>
+  </body>
+</html>

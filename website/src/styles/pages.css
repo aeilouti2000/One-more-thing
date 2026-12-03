@@ -1,0 +1,87 @@
+/* ---------- what the real site needs on top of the approved design ---------- */
+*{box-sizing:border-box;margin:0}
+html{background:#060F1E;scroll-behavior:smooth;scroll-padding-top:90px;-webkit-text-size-adjust:100%}
+html:has(body[data-look=day]){background:#F5F9FD}
+body.site{min-height:100vh;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+.nv a.brand,.foot a.brand{color:var(--ink)}
+.site :focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:6px}
+.page{min-height:60vh}
+
+/* the phone screens' .big (amounts, always left-to-right) must not turn the opened headline card left-to-right in Arabic */
+.nt.big{direction:inherit;unicode-bidi:normal}
+
+/* top bar: the look switch. It shows the sun in Midnight and the moon in Daylight */
+.look{all:unset;cursor:pointer;display:grid;place-items:center;width:36px;height:36px;margin:0 -8px;border-radius:50%;color:var(--mut);transition:color .2s,background .2s}
+/* only a real mouse gets the hover circle: on a phone a tap left it stuck on */
+@media (hover:hover){.look:hover{color:var(--ink);background:var(--glass)}}
+.look:active{color:var(--ink)}
+.look svg.ic{width:20px;height:20px}
+.site[data-look=day] .to-day,.site:not([data-look=day]) .to-mid{display:none}
+
+/* every item in the top bar sits on one middle line, whatever the script (Arabic letters sit lower on the baseline) */
+.nv .wrap>a:not(.brand){display:inline-flex;align-items:center;line-height:1.2}
+.nv a.go{border-bottom:0;padding-bottom:0;text-decoration:underline 1.5px var(--acc);text-underline-offset:7px}
+.site[dir=rtl] .nv a.go{text-underline-offset:9px}
+@media (hover:none){.nv a:hover{color:var(--mut)}.nv a.go:hover{color:var(--ink)}}
+
+/* The top bar gets shorter once the page has scrolled. If that made the page itself shorter, the browser would
+   correct the scroll position, the bar would grow back, and the page would shake near the top. So the bar gives
+   back below itself exactly the height it loses. */
+@media (min-width:1020px){
+ .nv{transition:background .3s,border-color .3s,margin-bottom .3s}
+ .nv.s{margin-bottom:24px}
+}
+
+/* download: waiting for the link, or the link could not be fetched */
+.btn.busy{opacity:.6;pointer-events:none}
+.dlnote{display:none;margin-top:18px;font-size:15.5px;color:var(--mut)}
+.cta:has(.btn.failed)+.dlnote{display:block}
+
+/* plans: the monthly or the yearly price */
+.pl[data-bill=m] .py,.pl[data-bill=y] .pm{display:none}
+
+/* text pages */
+.prose{max-width:720px}
+.prose p{color:var(--mut)}
+.prose p+p{margin-top:18px}
+.prose .lnk{color:var(--ink)}
+.notes{max-width:760px;padding:0;list-style:none;counter-reset:n;border-bottom:1px solid var(--line)}
+.notes li{counter-increment:n;display:grid;grid-template-columns:44px minmax(0,1fr);padding:18px 0;border-top:1px solid var(--line)}
+.notes li::before{content:counter(n,decimal-leading-zero);font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:4px}
+.q>[role=button]{cursor:pointer}
+
+/* between the phone layout and the full width, the two-column parts tighten instead of overflowing */
+@media (min-width:1020px){
+ .hl{--hfs:clamp(46px,4.5vw,60px)}
+ .site[dir=rtl] .hl{--hfs:clamp(42px,4.1vw,54px)}
+ .talk,.studio{column-gap:clamp(40px,6vw,96px)}
+ .fin h2{font-size:clamp(64px,7vw,88px)}
+ .site[dir=rtl] .fin h2{font-size:clamp(56px,6vw,74px)}
+}
+@media (max-width:1019px){
+ .site.site .wrap{max-width:640px}
+ .site.site .nv a.brand{display:flex}
+ .site.site .nv a.lang{display:inline-flex}
+ .notes li{grid-template-columns:36px minmax(0,1fr)}
+}
+/* on a phone the language link uses its short name, so the top bar still fits */
+@media (max-width:480px){
+ .site.site .nv .wrap{gap:8px}
+ .site.site .nv a{font-size:15px;white-space:nowrap}
+ .site.site .nv .brand{gap:8px}
+ .site.site .nv .brand svg{width:30px;height:30px}
+ .site.site .nv .brand span{font-size:15px}
+ .site.site .nv a.lang{font-size:0}
+ .site.site .nv a.lang::after{content:attr(data-short);font-size:15px}
+}
+/* narrower than any current phone: the logo alone stands for the name */
+@media (max-width:339px){
+ .site.site .nv .brand span{display:none}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* ---------- type: Instrument Sans for English, IBM Plex Sans Arabic for Arabic ----------
+   Instrument Sans has no Arabic letters, so in one stack each script gets its own font, also inside mixed lines.
+   The phone screens keep Readex Pro, the app's own font (set on .scr). */
+.site{font-family:"Instrument Sans","IBM Plex Sans Arabic",system-ui,sans-serif;font-weight:400}

@@ -1,0 +1,149 @@
+---
+// The home page: a conversation between two people. Each feature is a text they no longer need to send.
+import { href, makeT, type Locale } from "../i18n";
+import { SUPPORT_EMAIL, getRelease } from "../site";
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = makeT(locale);
+const release = await getRelease();
+---
+
+<main class="home"><div class="wrap">
+ <div class="talk" id="talk">
+  <div class="conv">
+
+   <section class="hero wait" id="top">
+    <div class="chat">
+     <p class="bub in">{t("Can you get milk on your way home?", "ممكن تجيب حليب وأنت راجع؟")}</p>
+     <p class="bub in">{t("And eggs", "وبيض كمان")}</p>
+     <p class="bub out">{t("OK. At the checkout now", "تمام، أنا عند الكاشير")}</p>
+    </div>
+    <div class="hl" id="hl"><div class="nt glass"><div class="nth"><svg><use href="#logo"/></svg><span>{t("She", "هي")}</span><em>{t("now", "الآن")}</em></div><h1><small>{t("Oh, and ", "آه، ")}</small>{t("one more thing…", "وكمان شغلة…")}</h1></div></div>
+    <p class="lead late">{t("One More Thing is the shared shopping list for two. When one of you adds something, it's on the other phone at once. No more late texts.", "One More Thing قائمة تسوّق مشتركة لشخصين. ما يضيفه أحدكما يظهر على هاتف الآخر فوراً. لا رسائل متأخرة بعد اليوم.")}</p>
+    <div class="cta late" style="--d:2">
+     <a class="btn" href="#get"><svg class="ic"><use href="#i-download-outline"/></svg><span>{t("Download for Android", "تنزيل لأندرويد")}</span></a>
+     <span class="meta">{t("Version", "الإصدار")} <span data-version>{release.version}</span> · {t("Arabic and English", "بالعربية والإنجليزية")}</span>
+    </div>
+    <div class="slot" data-k="one"></div>
+   </section>
+
+   <p class="by lbl" id="features">{t("Texts you can stop sending", "رسائل لن تحتاجا إلى إرسالها")}</p>
+
+   <section class="step" data-k="one">
+    <p class="by w">{t("She", "هي")}</p>
+    <p class="bub in"><s>{t("Did you see my message?", "شفت رسالتي؟")}</s></p>
+    <div class="ans"><h2>{t("It's on your phone the moment it's added.", "يصل إلى هاتفك لحظة إضافته.")}</h2>
+     <p>{t("Add something and it's on the other phone at once, with a notification if you want one. One list, the same on both phones.", "أضف أي شيء فيظهر على الهاتف الآخر فوراً، مع إشعار إن أردت. قائمة واحدة، هي نفسها على الهاتفين.")}</p></div>
+   </section>
+
+   <section class="step o" data-k="one">
+    <p class="by w">{t("He", "هو")}</p>
+    <p class="bub out"><s>{t("We're out of coffee. Again.", "خلصت القهوة. كمان مرة.")}</s></p>
+    <div class="ans"><h2>{t("The usual things come back by themselves.", "ما تشتريه دائماً يعود وحده.")}</h2>
+     <p>{t("Pin what you buy often and it returns to the list on its own, even monthly on a day you choose. Save a set once, like Breakfast, and add it all in one tap.", "ثبّت ما تشتريه باستمرار فيعود إلى القائمة تلقائياً، حتى شهرياً في يوم تختاره. واحفظ مجموعة مثل «الفطور» مرة واحدة، ثم أضفها كلها بضغطة.")}</p></div>
+   </section>
+
+   <section class="step o" data-k="shop">
+    <p class="by w">{t("He", "هو")}</p>
+    <p class="bub out"><s>{t("I'm at the shop. Need anything?", "أنا بالسوبرماركت. ناقصنا شي؟")}</s></p>
+    <div class="ans"><h2>{t("One tap asks everyone at home.", "بضغطة واحدة تسأل كل من في البيت.")}</h2>
+     <p>{t("They can answer right from the notification, and what they add is on your list while you're still in the shop.", "يردّون من الإشعار مباشرة، وما يضيفونه يصل إلى قائمتك وأنت ما زلت في المتجر.")}</p></div>
+    <div class="slot" data-k="shop"></div>
+   </section>
+
+   <section class="step" data-k="shop">
+    <p class="by w">{t("She", "هي")}</p>
+    <p class="bub in"><s>{t("Did you get the milk?", "جبت الحليب؟")}</s></p>
+    <div class="ans"><h2>{t("Watch the list get ticked off.", "شاهد القائمة وهي تُشطب.")}</h2>
+     <p>{t("Tap an item when it's in the basket. The app fills in what you paid last time, and the total adds up as you go.", "اضغط على العنصر عندما يصبح في السلة. يملأ التطبيق ما دفعته آخر مرة، ويُحسب المجموع أولاً بأول.")}</p></div>
+   </section>
+
+
+   <section class="step" data-k="his">
+    <p class="by w">{t("She", "هي")}</p>
+    <p class="bub in"><s>{t("How much was all that?", "قديش طلع الحساب؟")}</s></p>
+    <div class="ans"><h2>{t("Every trip is saved with its total.", "كل رحلة تُحفظ مع مجموعها.")}</h2>
+     <p>{t("Each trip becomes one invoice. See every month by category, set a monthly budget, and export it as a spreadsheet file.", "كل رحلة تصبح فاتورة واحدة. شاهد كل شهر حسب التصنيف، وحدّد ميزانية شهرية، وصدّره كملف جدول.")}</p></div>
+    <div class="slot" data-k="his"></div>
+   </section>
+  </div>
+
+  <div class="stage" id="stage">
+   <figure class="shot on" id="vOne" data-k="one"><div class="dev"><div class="scr" id="one"></div></div><figcaption>{t("His phone", "هاتفه")}</figcaption></figure>
+   <figure class="shot" id="vShop" data-k="shop"><div class="dev"><div class="scr" id="shop"></div></div><figcaption>{t("His phone, at the shop", "هاتفه، في المتجر")}</figcaption></figure>
+   <figure class="shot" id="vHis" data-k="his"><div class="dev"><div class="scr" id="his"></div></div><figcaption>{t("Her phone", "هاتفها")}</figcaption></figure>
+  </div>
+ </div>
+
+ <section class="studio" id="look">
+  <div class="lookin">
+   <div class="step">
+    <p class="by w">{t("She", "هي")}</p>
+    <p class="bub in"><s>{t("Why does your app look different from mine?", "ليش تطبيقك شكله غير عن تطبيقي؟")}</s></p>
+    <div class="ans"><h2>{t("Same list. Your own look.", "القائمة نفسها. والشكل على ذوقك.")}</h2>
+     <p>{t("Each phone keeps its own theme, colour, glass, icons and language.", "كل هاتف يحتفظ بمظهره ولونه وزجاجه وأيقوناته ولغته.")}</p></div>
+   </div>
+   <ul class="facts rv">
+    <li><span>{t("Theme", "المظهر")}</span><b>{t("Light, Dark or Glass", "فاتح، داكن أو زجاجي")}</b></li>
+    <li><span>{t("Theme color", "لون المظهر")}</span><b class="sw"><i style="--c:207"></i><i style="--c:172"></i><i style="--c:262"></i><i style="--c:340"></i><i style="--c:28"></i><em>{t("or any colour you pick", "أو أي لون تختاره")}</em></b></li>
+    <li><span>{t("Frost", "الضبابية")}</span><b>{t("Clear, Frosted or Milky", "شفاف، مُضبَّب أو حليبي")}</b></li>
+    <li><span>{t("Icon colors", "ألوان الأيقونات")}</span><b>{t("Theme color, Colorful or Colorful tiles", "لون المظهر، ملوّنة أو مربعات ملوّنة")}</b></li>
+    <li><span>{t("App icon", "أيقونة التطبيق")}</span><b class="ai"><span class="flip"><img src="/app-icon-dark.png" width="160" height="160" alt=""><img src="/app-icon-light.png" width="160" height="160" alt=""></span><em>{t("Navy or off-white", "كحلية أو بيضاء")}</em></b></li>
+    <li><span>{t("Language", "اللغة")}</span><b>English · العربية</b></li>
+    <li><span>{t("And", "وأيضاً")}</span><b>{t("Font size, animations, widget style", "حجم الخط، الحركات، شكل الودجت")}</b></li>
+   </ul>
+  </div>
+  <figure class="shot tri rv" id="vTh">
+   <div class="dev"><div class="scr"></div><div class="scr dk lay"></div><div class="scr gl lay"></div><div class="cuts"><i></i><i></i><i></i></div></div>
+   <div class="bl"><span>{t("Light", "فاتح")}</span><span>{t("Dark", "داكن")}</span><span>{t("Glass", "زجاجي")}</span></div>
+  </figure>
+ </section>
+
+ <section class="more" id="more">
+  <p class="by tag rv">{t("Also in the app", "وأيضاً في التطبيق")}</p>
+  <h2 class="rv" style="--d:1">{t("The small texts go too.", "والرسائل الصغيرة كمان.")}</h2>
+  <ul>
+   <li class="rv" style="--d:0"><div class="t o"><p class="by w">{t("He", "هو")}</p><p class="bub out"><s>{t("Which yoghurt? Send me a photo.", "أي لبن؟ ابعتيلي صورة.")}</s></p></div><div class="f"><b>{t("Item photos", "صور العناصر")}</b><p>{t("Add a photo so the right product gets bought.", "أضف صورة ليُشترى المنتج الصحيح.")}</p></div></li>
+   <li class="rv" style="--d:1"><div class="t"><p class="by w">{t("She", "هي")}</p><p class="bub in"><s>{t("We need bread TODAY.", "لازم نجيب خبز اليوم!")}</s></p></div><div class="f"><b>{t("Urgent items", "العناصر العاجلة")}</b><p>{t("Flag what's needed today so it stands out.", "ميّز ما تحتاجه اليوم ليظهر بوضوح.")}</p></div></li>
+   <li class="rv" style="--d:2"><div class="t"><p class="by w">{t("She", "هي")}</p><p class="bub in"><s>{t("Not this trip. Remind me on Friday.", "مش هالمرة. ذكّرني يوم الجمعة.")}</s></p></div><div class="f"><b>{t("Later shelf", "رف «لاحقاً»")}</b><p>{t("Park what isn't for this trip. It comes back on the day you choose.", "أجّل ما ليس لهذه الرحلة، ويعود في اليوم الذي تختاره.")}</p></div></li>
+   <li class="rv" style="--d:0"><div class="t"><p class="by w">{t("She", "هي")}</p><p class="bub in"><s>{t("Keep the receipt, I'll type the prices in.", "خلّي الفاتورة، أنا بدخّل الأسعار.")}</s></p></div><div class="f"><b>{t("Receipt scan", "مسح الإيصال")}</b><p>{t("Snap the receipt and the prices fill in for you.", "صوّر الإيصال فتُملأ الأسعار تلقائياً.")}</p></div></li>
+   <li class="rv" style="--d:1"><div class="t o"><p class="by w">{t("He", "هو")}</p><p class="bub out"><s>{t("Hold on, let me open the app.", "استني، خليني أفتح التطبيق.")}</s></p></div><div class="f"><b>{t("Home screen widgets", "أدوات الشاشة الرئيسية")}</b><p>{t("Tick the list, add pinned items and watch the budget from the phone's home screen.", "علّم القائمة وأضف المثبّتات وتابع الميزانية من شاشة الهاتف الرئيسية.")}</p></div></li>
+   <li class="rv" style="--d:2"><div class="t o"><p class="by w">{t("He", "هو")}</p><p class="bub out"><s>{t("Where did the money go this month?", "وين راحت المصاري هالشهر؟")}</s></p></div><div class="f"><b>{t("Monthly recap", "ملخص الشهر")}</b><p>{t("A short look back at each month: trips, favourites and price changes.", "نظرة قصيرة على كل شهر: الرحلات، المفضلات وتغيّر الأسعار.")}</p></div></li>
+  </ul>
+ </section>
+
+ <section class="ask" id="plans">
+  <div class="step o">
+   <p class="by">{t("You", "أنت")}</p>
+   <p class="bub out"><s>{t("Is it free?", "هو مجاني؟")}</s></p>
+   <div class="ans"><h2>{t("Yes. And there's Plus when you need more.", "نعم. وهناك Plus عندما تحتاج أكثر.")}</h2></div>
+  </div>
+  <div class="two">
+   <div class="a rv"><h3>{t("Free", "مجاني")}</h3><p class="pr">{t("for one home", "لمنزل واحد")}</p>
+    <p class="d">{t("The shared list, shopping trips, widgets and offline. 3 months of History, 5 sets and 5 pins per list.", "القائمة المشتركة، رحلات التسوق، الأدوات والعمل دون اتصال. 3 أشهر من السجل، 5 مجموعات و5 مثبّتات لكل قائمة.")}</p>
+    <p class="sm">{t("No card needed.", "دون بطاقة.")}</p></div>
+   <div class="b glass rv" style="--d:1"><h3>Plus</h3><p class="pr" set:html={t("<b>JD 1.990</b> a month, or <b>JD 19.900</b> a year", "<b>JD 1.990</b> شهرياً، أو <b>JD 19.900</b> سنوياً")} />
+    <p class="d">{t("Up to 12 months of History, 20 sets, 15 pins per list and 100 icon images. The host pays once, and everyone in the home gets it.", "حتى 12 شهراً من السجل، 20 مجموعة، 15 مثبّتاً لكل قائمة و100 صورة أيقونة. يدفع صاحب المنزل مرة واحدة، ويحصل عليها كل من في المنزل.")}</p>
+    <p class="sm"><span>{t("Plans are not open yet. Until they are, every home has Plus.", "الخطط لم تُفتح بعد. إلى ذلك الحين، كل منزل لديه Plus.")}</span> <a class="lnk" href={href(locale, "plans")}>{t("All plan details", "كل تفاصيل الخطط")}</a></p></div>
+  </div>
+ </section>
+
+ <section class="fin" id="get">
+  <div class="step">
+   <p class="by w">{t("She", "هي")}</p>
+   <p class="bub in"><s>{t("Oh, and one more thing…", "آه، وكمان شغلة…")}</s></p>
+   <div class="ans"><h2>{t("It's already on the list.", "صارت على القائمة.")}</h2>
+    <p>{t("Get the app. For Android, in Arabic and English, in light, dark and glass.", "نزّل التطبيق. لأندرويد، بالعربية والإنجليزية، بالمظهر الفاتح والداكن والزجاجي.")}</p>
+    <div class="cta"><a class="btn" data-apk href={release.downloadUrl ?? "#"}><svg class="ic"><use href="#i-download-outline"/></svg><span>{t("Download for Android", "تنزيل لأندرويد")}</span></a><span class="meta">{t("Version", "الإصدار")} <span data-version>{release.version}</span></span></div>
+    <p class="dlnote">{t("The download could not be reached just now. Try again in a minute, or write to us at", "تعذّر الوصول إلى التنزيل الآن. حاول بعد دقيقة، أو راسلنا على")} <a class="lnk" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p></div>
+  </div>
+ </section>
+</div></main>
+
+<script>
+  import "../scripts/home.ts";
+</script>

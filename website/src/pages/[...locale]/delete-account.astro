@@ -1,0 +1,52 @@
+---
+import Page from "../../layouts/Page.astro";
+import { deleteAccountMessage } from "../../app-content";
+import { localePaths, makeT, toLocale } from "../../i18n";
+import { SUPPORT_EMAIL } from "../../site";
+
+export const getStaticPaths = localePaths;
+const locale = toLocale(Astro.params.locale);
+const t = makeT(locale);
+---
+
+<Page
+  locale={locale}
+  page="delete-account"
+  title={t("Delete account", "حذف الحساب")}
+  lead={t("You can delete your account yourself, in the app, at any time.", "يمكنك حذف حسابك بنفسك من التطبيق في أي وقت.")}
+>
+  <div class="steps rv" style="--d:2">
+    <div>
+      <i>01</i>
+      <h3>{t("Open Settings", "افتح الإعدادات")}</h3>
+      <p>{t("It is the last tab at the bottom of the app.", "هي آخر تبويب في أسفل التطبيق.")}</p>
+    </div>
+    <div>
+      <i>02</i>
+      <h3>{t("Open Account", "افتح الحساب")}</h3>
+      <p>{t("Tap the first row, the one with your name.", "اضغط على أول صف، الذي يحمل اسمك.")}</p>
+    </div>
+    <div>
+      <i>03</i>
+      <h3>{t("Tap Delete account", "اضغط «حذف الحساب»")}</h3>
+      <p>{t("The app asks you to confirm before anything is removed.", "يطلب منك التطبيق التأكيد قبل إزالة أي شيء.")}</p>
+    </div>
+  </div>
+
+  <section class="sec">
+    <h2 class="rv">{t("What is removed", "ما الذي يُزال")}</h2>
+    <div class="prose rv" style="--d:1">
+      <p>{deleteAccountMessage(locale)}</p>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="rv">{t("Can't open the app?", "لا تستطيع فتح التطبيق؟")}</h2>
+    <div class="prose rv" style="--d:1">
+      <p>
+        {t("Write to us and we will help:", "راسلنا وسنساعدك:")}{" "}
+        <a class="lnk" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+      </p>
+    </div>
+  </section>
+</Page>
