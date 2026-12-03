@@ -173,3 +173,31 @@ Same request as 2.9.4, for the work done on the S24 test copy after it; the firs
 - Render deploy `dep-dc6pi2utlv9c73frtq7g` (`c6b3889`), live; no backend code change.
 - APK 2.9.5 (versionCode 53, EAS build `53f7a09f`, from `c6b3889`): https://expo.dev/artifacts/eas/yISGjKAQzHwtwieTch1Q4iRbMYa8bKssy5IX977NZ38.apk. Copy in `~/Projects/One-more-thing-archive/apk/`.
 - Render: `APP_LATEST_VERSION=2.9.5` and `APP_DOWNLOAD_URL` set to the new APK; `APP_MIN_VERSION` stays 2.6.0 (offered, not forced).
+
+## Release 2.9.6 (2026-12-03)
+
+Owner's request: strict test of the codebase, fix what is found, one branch per big feature and one for the small ones, merge into `development` and `main`, build the APK, deploy the server and turn on the update prompt.
+
+**Before committing**
+
+- Four independent reviews (server, app sync, app screens, native Kotlin). Fixed: a change that could never go through blocked every sync forever (now dropped after ~2 hours of tries); a request could be re-sent under another account after a sign-in switch; a refresh refused with a non-busy 4xx counted as "busy"; the theme-fade picture could stay on screen after a failed second capture; a size change during a glass snapshot render was lost; a failing rim/shadow shader also lost the lens; the History edit form could round a stored price on Save; edited old-month purchases showed old values until the reload; `fromLast` dropped the sent unit when the last purchase had none; a quantity-only edit left the remembered price per quantity stale; undo, move to invoice and delete read the price outside the row lock; a failed photo copy could leave an orphan file; ThemeProvider was skipped by the React Compiler; Arabic "Edit purchase" title.
+- Checked and not a bug: a lost refresh answer does not sign the user out (a replaced refresh token stays valid until its replacement is used).
+- The new GitHub workflow would have failed its type check (gitignored `expo-env.d.ts`); it now writes the file. First run green on every branch.
+- Checks on every commit, each run on the staged tree alone: app type-check, lint with zero warnings, tests (194 → 226); server type-check, 163 unit tests, database tests (94, then 101 with History edit).
+
+**Branches** (stacked on `main` `a2d6507` with the long swipe; merged into `development` with one merge commit each)
+
+- `feature/glass-sheets-smooth`: shared blurred page copy for sheet glass, HardwareBuffer snapshots (Android 14+), shaders compiled once, per-pixel rim and shadow, quick-add hint holds under sheets in Glass.
+- `feature/theme-cross-fade`: theme change cross-fade (fade-through into and out of Glass).
+- `fix/small-improvements-2026-12`: Glass theme only on Android 15+; History list menu opens under the chip.
+- `fix/stability-pass`: see `docs/stability-pass-spec.md`; migration 035 (indexes), CI workflow.
+- `feature/history-edit-trip-putback`: History edit, trip put-back (`inTrip`), "Bought before" brings details and photo back (`fromLast`).
+- `feature/website`: Astro site in `website/` (not published).
+- Release prep `c4f9bae` (version 2.9.6, versionCode 54, What's new 1–7). `main` = `development` = `c4f9bae`, pushed.
+
+**Release**
+
+- Render deploy `dep-dc8off5g1s2s73ak50qg` (`c4f9bae`), live; started cleanly. Live smoke test with a throwaway account (deleted afterwards): spaced sort value on add, purchase edit, trip put-back past 2 minutes, `fromLast` restoring quantity, unit, category and note.
+- APK 2.9.6 (versionCode 54, EAS build `3b885b5b`, from `c4f9bae`): https://expo.dev/artifacts/eas/UKzkvf0D_Xn3UoaZDrclt-ppbF5wKS52YhMChq1GnIw.apk. Copy in `~/Projects/One-more-thing-archive/apk/`. Live API URL in the bundle, no localhost. Cold start and theme switching checked on a throwaway API 34 emulator.
+- Render: `APP_LATEST_VERSION=2.9.6` and `APP_DOWNLOAD_URL` set (deploy `dep-dc8pjcl6e07s73defnb0`); `/api/app/release` confirms. `APP_MIN_VERSION` stays 2.6.0 (offered, not forced).
+- Not done: 5 Expo packages one patch behind (expo-doctor); two older hooks (`use-export`, `use-receipt-scanner`) still skipped by the React Compiler.
