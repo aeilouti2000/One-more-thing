@@ -1,0 +1,20 @@
+---
+import Page from "../../layouts/Page.astro";
+import { whatsNew } from "../../app-content";
+import { href, localePaths, makeT, toLocale } from "../../i18n";
+import { APP_VERSION } from "../../site";
+
+export const getStaticPaths = localePaths;
+const locale = toLocale(Astro.params.locale);
+const t = makeT(locale);
+const notes = whatsNew(locale);
+---
+
+<Page locale={locale} page="whats-new" title={t("What's new", "ما الجديد")} lead={`${t("Version", "الإصدار")} ${APP_VERSION}`}>
+  <ol class="notes rv" style="--d:2">
+    {notes.map((note) => <li>{note}</li>)}
+  </ol>
+  <p class="note rv" style="--d:2">
+    <a class="lnk" href={`${href(locale)}#get`}>{t("Get this version", "احصل على هذا الإصدار")}</a>
+  </p>
+</Page>

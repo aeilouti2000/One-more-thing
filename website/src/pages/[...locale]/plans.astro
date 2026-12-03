@@ -1,0 +1,142 @@
+---
+// Plans are not open in the app yet. The names, limits and prices here are placeholders until they are decided.
+import Page from "../../layouts/Page.astro";
+import { href, localePaths, makeT, toLocale } from "../../i18n";
+
+export const getStaticPaths = localePaths;
+const locale = toLocale(Astro.params.locale);
+const t = makeT(locale);
+
+type Pair = [en: string, ar: string];
+const rows: { label: Pair; free: Pair; plus: Pair }[] = [
+  { label: ["History kept", "مدة حفظ السجل"], free: ["3 months", "3 أشهر"], plus: ["Up to 12 months", "حتى 12 شهراً"] },
+  { label: ["Sets", "المجموعات"], free: ["5", "5"], plus: ["20", "20"] },
+  { label: ["Pins per list", "المثبّتات لكل قائمة"], free: ["5", "5"], plus: ["15", "15"] },
+  { label: ["Item photos", "صور العناصر"], free: ["50", "50"], plus: ["No limit", "بلا حد"] },
+  { label: ["Your own icon images", "صور أيقوناتك"], free: ["10", "10"], plus: ["100", "100"] },
+  {
+    label: ["Shared list, trips, widgets, offline", "القائمة المشتركة، الرحلات، الأدوات، دون اتصال"],
+    free: ["Included", "متاحة"],
+    plus: ["Included", "متاحة"],
+  },
+];
+const questions: { q: Pair; a: Pair }[] = [
+  {
+    q: ["Who pays?", "من يدفع؟"],
+    a: [
+      "The host of the home. Everyone in the home gets the plan, and nobody else pays.",
+      "صاحب المنزل. يحصل كل من في المنزل على الخطة، ولا يدفع أحد غيره.",
+    ],
+  },
+  {
+    q: ["What happens if Plus ends?", "ماذا يحدث إذا انتهى Plus؟"],
+    a: [
+      "Your lists stay as they are. History goes back to the Free period after a 30-day notice, and each month's totals stay.",
+      "تبقى قوائمك كما هي. يعود السجل إلى مدة الخطة المجانية بعد إشعار 30 يوماً، ومجاميع كل شهر تبقى.",
+    ],
+  },
+  {
+    q: ["Can I cancel?", "هل يمكنني الإلغاء؟"],
+    a: [
+      "Any time, from your account. Plus stays until the end of the period you paid for.",
+      "في أي وقت من حسابك. يبقى Plus حتى نهاية المدة التي دفعتها.",
+    ],
+  },
+];
+---
+
+<Page
+  locale={locale}
+  page="plans"
+  title={t("Plans", "الخطط")}
+  lead={t(
+    "One plan for the whole home. The host pays once, and everyone in the home gets it.",
+    "خطة واحدة لكل من في المنزل. يدفع صاحب المنزل مرة واحدة، ويحصل عليها الجميع.",
+  )}
+>
+  <div class="pl rv" style="--d:2" id="pl" data-bill="m">
+    <div class="k">
+      <div class="phd">
+        <div class="seg3" id="bill">
+          <button class="on" type="button" data-b="m">{t("Monthly", "شهري")}</button>
+          <button type="button" data-b="y">{t("Yearly", "سنوي")}</button>
+        </div>
+      </div>
+      {rows.map((row) => <div><span>{t(...row.label)}</span></div>)}
+    </div>
+    <div>
+      <div class="phd">
+        <b>{t("Free", "مجاني")}</b>
+        <div class="prc">JD 0</div>
+        <a class="btn sm g" href={`${href(locale)}#get`}>{t("Download", "تنزيل")}</a>
+      </div>
+      {rows.map((row) => <div><span class="kl">{t(...row.label)}</span><span>{t(...row.free)}</span></div>)}
+    </div>
+    <div class="hi glass">
+      <div class="phd">
+        <b>Plus</b>
+        <div class="prc">
+          <span class="pm">JD 1.990 <small>{t("a month", "شهرياً")}</small></span>
+          <span class="py">JD 19.900 <small>{t("a year", "سنوياً")}</small></span>
+        </div>
+        <button class="btn sm" type="button" disabled>{t("Coming soon", "قريباً")}</button>
+      </div>
+      {rows.map((row) => <div><span class="kl">{t(...row.label)}</span><span>{t(...row.plus)}</span></div>)}
+    </div>
+  </div>
+  <p class="note rv" style="--d:2">
+    {t("Plans are not open yet. Until they are, every home has everything in Plus.", "الخطط لم تُفتح بعد. إلى ذلك الحين، كل منزل يحصل على كل ما في Plus.")}
+  </p>
+
+  <section class="sec">
+    <h2 class="rv">{t("How paying works", "كيف يتم الدفع")}</h2>
+    <div class="steps rv" style="--d:1">
+      <div>
+        <i>01</i>
+        <h3>{t("The host picks a plan", "صاحب المنزل يختار الخطة")}</h3>
+        <p>{t("In the app, or here on the website.", "من التطبيق، أو من هنا على الموقع.")}</p>
+      </div>
+      <div>
+        <i>02</i>
+        <h3>{t("Pay by card", "الدفع بالبطاقة")}</h3>
+        <p>{t("On a secure checkout page. The receipt arrives by email.", "في صفحة دفع آمنة، ويصلك الإيصال على بريدك.")}</p>
+      </div>
+      <div>
+        <i>03</i>
+        <h3>{t("The whole home is upgraded", "يُرقّى المنزل كله")}</h3>
+        <p>{t("Right away, on every phone.", "فوراً، وعلى كل الهواتف.")}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="rv">{t("Questions about plans", "أسئلة عن الخطط")}</h2>
+    <div class="faq rv" style="--d:1">
+      {
+        questions.map((item, i) => (
+          <div class:list={["q", { open: i === 0 }]}>
+            <div role="button" tabindex="0" aria-expanded={i === 0 ? "true" : "false"}>
+              <span>{t(...item.q)}</span>
+              <i class="pm" />
+            </div>
+            <div class="a">
+              <p>{t(...item.a)}</p>
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+</Page>
+
+<script>
+  /* Monthly or yearly price. */
+  const table = document.querySelector<HTMLElement>("#pl");
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("#bill button")];
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      if (table) table.dataset.bill = button.dataset.b;
+      buttons.forEach((other) => other.classList.toggle("on", other === button));
+    });
+  }
+</script>

@@ -1,0 +1,15 @@
+---
+import Page from "../../layouts/Page.astro";
+import { legal } from "../../app-content";
+import { localePaths, toLocale } from "../../i18n";
+
+export const getStaticPaths = localePaths;
+const locale = toLocale(Astro.params.locale);
+const text = legal(locale);
+---
+
+<Page locale={locale} page="privacy" title={text.privacyTitle}>
+  <div class="prose rv" style="--d:1">
+    {text.privacy.map((paragraph) => <p>{paragraph}</p>)}
+  </div>
+</Page>

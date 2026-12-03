@@ -1,0 +1,12 @@
+---
+import Base from "../../layouts/Base.astro";
+import Home from "../../views/Home.astro";
+import { localePaths, toLocale } from "../../i18n";
+
+export const getStaticPaths = localePaths;
+const locale = toLocale(Astro.params.locale);
+---
+
+<Base locale={locale}>
+  <Home locale={locale} />
+</Base>

@@ -1,0 +1,26 @@
+---
+// A plain page: a large title, an optional opening line, then the content.
+import Base from "./Base.astro";
+import type { Locale } from "../i18n";
+
+interface Props {
+  locale: Locale;
+  page: string;
+  title: string;
+  lead?: string;
+}
+
+const { locale, page, title, lead } = Astro.props;
+---
+
+<Base locale={locale} page={page} title={title} description={lead}>
+  <main class="page">
+    <div class="wrap">
+      <header class="ph0">
+        <h1 class="rv">{title}</h1>
+        {lead && <p class="lead rv" style="--d:1">{lead}</p>}
+      </header>
+      <slot />
+    </div>
+  </main>
+</Base>

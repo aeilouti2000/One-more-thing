@@ -1,0 +1,85 @@
+---
+import Page from "../../layouts/Page.astro";
+import { href, localePaths, makeT, toLocale } from "../../i18n";
+import { SUPPORT_EMAIL } from "../../site";
+
+export const getStaticPaths = localePaths;
+const locale = toLocale(Astro.params.locale);
+const t = makeT(locale);
+
+type Pair = [en: string, ar: string];
+const questions: { q: Pair; a: Pair }[] = [
+  {
+    q: ["How do we share one list?", "كيف نتشارك قائمة واحدة؟"],
+    a: [
+      "One of you creates a home and shares its invite code. The other chooses Join a home and enters that code. From then on you both see the same lists.",
+      "ينشئ أحدكما منزلاً ويشارك رمز الدعوة. يختار الآخر «الانضمام إلى منزل» ويدخل الرمز. بعدها تريان القوائم نفسها.",
+    ],
+  },
+  {
+    q: ["Does it work without internet?", "هل يعمل دون إنترنت؟"],
+    a: [
+      "Yes. You can add, edit and tick items offline. Everything is saved on your phone and sent when you are back online.",
+      "نعم. يمكنك الإضافة والتعديل وتعليم العناصر دون اتصال. يُحفظ كل شيء على هاتفك ويُرسل عند عودة الاتصال.",
+    ],
+  },
+  {
+    q: ["Which phones does it run on?", "على أي هواتف يعمل؟"],
+    a: [
+      "Android. The download button on the home page always has the latest version.",
+      "أندرويد. زر التنزيل في الصفحة الرئيسية يحمل دائماً أحدث إصدار.",
+    ],
+  },
+  {
+    q: ["I forgot my password.", "نسيت كلمة المرور."],
+    a: [
+      "If you added an email address to your account, ask for a reset code on the sign-in screen. If you did not, write to us.",
+      "إذا أضفت بريداً إلكترونياً إلى حسابك، اطلب رمز إعادة التعيين من شاشة تسجيل الدخول. وإن لم تضف، راسلنا.",
+    ],
+  },
+  {
+    q: ["How do I report a problem or suggest an idea?", "كيف أبلّغ عن مشكلة أو أقترح فكرة؟"],
+    a: [
+      "In the app, open Settings, then About & help, then Report a problem. Or write to us directly.",
+      "في التطبيق افتح الإعدادات، ثم «حول التطبيق والمساعدة»، ثم «الإبلاغ عن مشكلة». أو راسلنا مباشرة.",
+    ],
+  },
+];
+---
+
+<Page
+  locale={locale}
+  page="support"
+  title={t("Support", "الدعم")}
+  lead={t("Answers to the usual questions, and how to reach us.", "إجابات عن الأسئلة المعتادة، وكيف تتواصل معنا.")}
+>
+  <div class="faq rv" style="--d:2">
+    {
+      questions.map((item, i) => (
+        <div class:list={["q", { open: i === 0 }]}>
+          <div role="button" tabindex="0" aria-expanded={i === 0 ? "true" : "false"}>
+            <span>{t(...item.q)}</span>
+            <i class="pm" />
+          </div>
+          <div class="a">
+            <p>{t(...item.a)}</p>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+
+  <section class="sec">
+    <h2 class="rv">{t("Write to us", "راسلنا")}</h2>
+    <div class="prose rv" style="--d:1">
+      <p>
+        {t("We read every message. Tell us what happened and which phone you use.", "نقرأ كل رسالة. أخبرنا بما حدث وأي هاتف تستخدم.")}
+      </p>
+      <p><a class="lnk" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>
+      <p>
+        {t("Want to remove your account?", "تريد حذف حسابك؟")}{" "}
+        <a class="lnk" href={href(locale, "delete-account")}>{t("How to delete it", "طريقة الحذف")}</a>
+      </p>
+    </div>
+  </section>
+</Page>

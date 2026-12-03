@@ -1,0 +1,219 @@
+/* ---------- the website ---------- */
+.site{--bg:#060F1E;--ink:#EEF3FA;--mut:#9FB1C8;--line:rgba(255,255,255,.12);--acc:#6CB9FA;--btn:#2396F1;--ok:#22C67A;--glass:rgba(255,255,255,.07);--gline:rgba(255,255,255,.16);--gshadow:0 30px 60px rgba(0,0,0,.25);--fade:rgba(35,144,231,.34);--navbg:rgba(6,15,30,.6);
+ --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+ font-family:"Readex Pro",system-ui,sans-serif;color:var(--ink);font-size:18px;line-height:1.55;font-weight:300;position:relative;-webkit-font-smoothing:antialiased;
+ background:linear-gradient(to bottom,var(--fade) 0,transparent 900px),var(--bg)}
+.site[data-look=day]{--bg:#F5F9FD;--ink:#0B2540;--mut:#4B6583;--line:rgba(11,37,64,.13);--acc:#1479D1;--glass:rgba(255,255,255,.6);--gline:rgba(255,255,255,.95);--gshadow:0 30px 60px rgba(11,60,110,.1);--fade:rgba(35,150,241,.24);--navbg:rgba(245,249,253,.65)}
+.site svg.ic{width:1.15em;height:1.15em;fill:currentColor;flex:none}
+.wrap{max-width:1200px;margin:0 auto;padding:0 48px}
+.glass{background:var(--glass);border:1px solid var(--gline);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);box-shadow:var(--gshadow)}
+.site h1,.site h2,.site h3{font-weight:600;letter-spacing:-.03em;line-height:1.08;text-wrap:balance}
+.site p{text-wrap:pretty}
+.site[dir=rtl] h1,.site[dir=rtl] h2,.site[dir=rtl] h3{letter-spacing:0;line-height:1.35}
+.nv{position:sticky;top:0;z-index:30;border-bottom:1px solid transparent;transition:background .3s,border-color .3s}
+.nv.s{background:var(--navbg);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);border-color:var(--line)}
+.nv .wrap{display:flex;align-items:center;gap:32px;height:88px;transition:height .3s}
+.nv.s .wrap{height:64px}
+.brand{display:flex;gap:11px;align-items:center;font-weight:500;font-size:17px;cursor:pointer}
+.brand svg{width:34px;height:34px;border-radius:9px}
+.nv a{font-size:16px;color:var(--mut);cursor:pointer;transition:color .2s;font-weight:400}
+.nv a:hover{color:var(--ink)}
+.nv a.go{color:var(--ink);border-bottom:1.5px solid var(--acc);padding-bottom:2px}
+.nv .sp{flex:1}
+.btn{display:inline-flex;gap:10px;align-items:center;justify-content:center;height:56px;padding:0 28px;border-radius:999px;background:var(--ink);color:var(--bg);font:inherit;font-weight:500;font-size:17px;border:0;cursor:pointer;transition:opacity .2s;white-space:nowrap}
+.btn:hover{opacity:.86}
+.btn.sm{height:40px;padding:0 18px;font-size:14.5px}
+.btn.g{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.lnk{color:var(--ink);font-weight:400;cursor:pointer;border-bottom:1px solid var(--line);padding-bottom:2px;transition:border-color .2s}
+.lnk:hover{border-color:var(--ink)}
+.meta{font-size:14.5px;color:var(--mut)}
+.cta{display:flex;gap:24px;margin-top:38px;align-items:center;flex-wrap:wrap}
+.rv{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--d,0)*80ms)}
+.rv.in{opacity:1;transform:none}
+/* message bubbles: Lina's are glass, Omar's are filled */
+.by{font-family:var(--mono);font-size:13.5px;color:var(--mut);letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+.bub{width:fit-content;max-width:100%;padding:11px 18px;border-radius:22px;font-size:17px;font-weight:400;line-height:1.4}
+.bub.in{border-end-start-radius:6px;background:var(--glass);border:1px solid var(--gline);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);box-shadow:0 10px 30px rgba(0,20,50,.08)}
+.bub.out{border-end-end-radius:6px;background:var(--btn);color:#fff;border:1px solid transparent}
+/* the page is one conversation on the left and one phone that stays on the right */
+.talk{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0 96px;align-items:start;padding-top:40px}
+.stage{position:sticky;top:var(--stt,96px);height:calc(906px*var(--sz,.7) + 38px);display:grid;justify-items:center}
+.stage .shot .dev{--z:var(--sz,.7)}
+.shot{display:grid;gap:14px;justify-items:center;align-content:start}
+.shot .dev{--z:.7}
+.shot figcaption{font-family:var(--mono);font-size:13px;color:var(--mut);min-height:20px}
+.stage .shot{grid-area:1/1;opacity:0;transform:scale(.975);transition:opacity .4s,transform .5s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.stage .shot.on{opacity:1;transform:none;pointer-events:auto}
+.slot{display:none}
+.conv{padding-bottom:300px}
+.hero{padding:6px 0 0}
+.chat{display:grid;gap:8px;max-width:400px}
+.chat .out{justify-self:end}
+.hero .by{margin-top:44px;height:22px}
+.dots{display:inline-flex;gap:4px;opacity:0;transition:opacity .25s}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--mut);animation:dot 1.1s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}
+.dots i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+.hero h1{font-size:88px;line-height:1;letter-spacing:-.04em;margin-top:14px}
+.site[dir=rtl] .hero h1{font-size:76px;line-height:1.3;margin-top:6px}
+.lead{font-size:21px;color:var(--mut);max-width:25em;margin-top:32px;line-height:1.5}
+.late{transition:opacity .6s ease,transform .7s cubic-bezier(.2,.8,.2,1);transition-delay:calc(var(--d,0)*90ms)}
+.lbl{margin-top:230px}
+.lbl::after{content:"";height:1px;background:var(--line);flex:1;max-width:120px}
+.step{margin-top:150px;max-width:540px}
+.lbl+.step{margin-top:54px}
+.step.o{margin-inline-start:72px}
+.step .bub{font-size:23px;padding:14px 23px;border-radius:27px;margin-top:10px;transition:color .4s .5s,opacity .4s .5s}
+.step .bub.in{border-end-start-radius:7px}
+.step .bub.out{border-end-end-radius:7px}
+.bub s{text-decoration:none;background:linear-gradient(currentColor,currentColor) no-repeat left 56%/0 2px;transition:background-size .55s cubic-bezier(.4,0,.2,1) .45s}
+.site[dir=rtl] .bub s{background-position:right 56%}
+.step.done .bub s{background-size:100% 2px}
+.step.done .bub.in{color:var(--mut)}
+.step.done .bub.out{opacity:.6}
+.ans{margin-top:28px;opacity:0;transform:translateY(12px);transition:opacity .6s .85s,transform .7s cubic-bezier(.2,.8,.2,1) .85s}
+.step.done .ans{opacity:1;transform:none}
+.step h2{font-size:42px}
+.ans>p{margin-top:16px;color:var(--mut);font-size:19px}
+.pick{display:grid;gap:14px;margin-top:26px;justify-items:start}
+.seg3{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.seg3 button{all:unset;cursor:pointer;font-size:15px;font-weight:400;padding:7px 17px;border-radius:999px;color:var(--mut);transition:background .2s,color .2s}
+.seg3 button.on{background:var(--ink);color:var(--bg)}
+/* the rest of the app, as a plain list */
+/* plans on the home page */
+.ask{margin-top:190px}
+.ask .step{margin:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:56px;margin-top:64px;align-items:start}
+.two h3{font-size:34px}
+.two .a{border-top:1px solid var(--line);padding:30px 0 0}
+.two .b{padding:30px 34px 30px;border-radius:28px}
+.two .pr{font-size:20px;margin-top:10px}
+.two .pr b{font-weight:500}
+.two .d{margin-top:16px;color:var(--mut)}
+.two .sm{border-top:1px solid var(--line);margin-top:24px;padding-top:16px;font-size:15px;color:var(--mut)}
+.fin{margin-top:210px}
+.fin .step{margin-top:0;max-width:none}
+.fin .bub{font-size:26px;padding:16px 26px;border-radius:30px}
+.fin h2{font-size:88px;letter-spacing:-.04em;line-height:1}
+.site[dir=rtl] .fin h2{font-size:74px;line-height:1.3}
+.fin .ans>p{font-size:21px;margin-top:26px}
+.foot{border-top:1px solid var(--line);margin-top:150px;padding:34px 0 44px;font-size:15px;color:var(--mut);font-weight:400}
+.foot .row{display:flex;align-items:center;gap:24px 40px;flex-wrap:wrap;justify-content:space-between}
+.foot nav{display:flex;gap:8px 26px;flex-wrap:wrap}
+.foot a{cursor:pointer}
+.foot a:hover{color:var(--ink)}
+.foot .legal{margin-top:26px;font-size:13.5px}
+/* plans page */
+.ph0{padding:92px 0 64px}
+.ph0 h1{font-size:76px;letter-spacing:-.04em;line-height:1}
+.sec{padding:72px 0 0;margin-top:72px;border-top:1px solid var(--line)}
+.sec>h2{font-size:40px;margin-bottom:36px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:48px}
+.steps i{font-style:normal;font-family:var(--mono);font-size:13.5px;color:var(--mut)}
+.steps h3{font-size:22px;margin:8px 0 6px}
+.steps p{color:var(--mut);font-size:17px}
+.faq{max-width:760px}
+.q{border-top:1px solid var(--line);cursor:pointer}
+.q:last-child{border-bottom:1px solid var(--line)}
+.q>div:first-child{display:flex;justify-content:space-between;align-items:center;padding:19px 0;font-weight:400;font-size:18px;gap:12px}
+.q .pm{position:relative;width:14px;height:14px;flex:none}
+.q .pm::before,.q .pm::after{content:"";position:absolute;inset:6px 0;background:var(--mut);transition:transform .3s}
+.q .pm::after{transform:rotate(90deg)}
+.q.open .pm::after{transform:rotate(0)}
+.q .a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s cubic-bezier(.2,.8,.2,1)}
+.q.open .a{grid-template-rows:1fr}
+.q .a p{overflow:hidden;color:var(--mut);font-size:17px;max-width:36em}
+.q.open .a p{padding-bottom:20px}
+.pl{display:grid;grid-template-columns:1.25fr 1fr 1fr;max-width:940px}
+.pl>div>div{height:56px;display:flex;align-items:center;border-top:1px solid var(--line);padding:0 24px;font-size:16.5px}
+.pl>div>.phd{height:180px;display:block;border-top:0;padding:26px 24px 0}
+.pl .k>div{padding-inline-start:0;color:var(--mut)}
+.pl .hi{border-radius:26px}
+.pl .phd b{font-size:18px;font-weight:500;display:block}
+.pl .prc{font-size:32px;font-weight:600;letter-spacing:-.02em;margin:4px 0 14px;direction:ltr;unicode-bidi:plaintext;text-align:start}
+.pl .prc small{font-size:15px;font-weight:300;color:var(--mut);letter-spacing:0}
+.site[dir=rtl] .pl .prc{text-align:right}
+.pl .kl{display:none}
+.note{font-size:15.5px;color:var(--mut);margin-top:22px}
+.site[dir=rtl] .by,.site[dir=rtl] .shot figcaption{font-family:inherit;letter-spacing:0;font-size:14.5px}
+/* ---------- second version: the headline arrives after the chat, in one of three ways ---------- */
+.site[data-names="3"] .by.w{display:none}
+.chat .bub{opacity:0;transform:translateY(10px) scale(.96);transform-origin:left bottom;transition:opacity .35s,transform .45s cubic-bezier(.3,1.4,.4,1)}
+.site[dir=rtl] .chat .bub{transform-origin:right bottom}
+.chat .bub.show{opacity:1;transform:none}
+.hero.wait .late{opacity:0;transform:translateY(12px);transition:none}
+.hl{--hfs:76px;margin-top:38px;min-height:262px;display:grid;align-content:start}
+.site[dir=rtl] .hl{--hfs:64px}
+.hl h1,.hero .hl h1{font-size:var(--hfs);line-height:1.02;letter-spacing:-.04em;margin:0}
+.site[dir=rtl] .hl h1{line-height:1.3;letter-spacing:0}
+.hl .by{height:22px;margin:0;opacity:0;transition:opacity .3s}
+.hl .by.show{opacity:1}
+.by.ty .dots{opacity:1}
+/* 1: it arrives as a notification, then opens up */
+.nt{width:fit-content;max-width:100%;border-radius:28px;padding:15px 22px 17px;opacity:0;transform:translateY(-52px);transition:opacity .3s,transform .6s cubic-bezier(.2,1.25,.3,1),padding .65s cubic-bezier(.3,.8,.2,1),border-radius .65s}
+.nt.show{opacity:1;transform:none}
+.nth{display:flex;align-items:center;gap:10px;font-size:14.5px;color:var(--mut);font-weight:400}
+.nth svg{width:24px;height:24px;border-radius:7px;flex:none}
+.nth span{color:var(--ink);font-weight:500}
+.hl .nt h1{font-size:19px;letter-spacing:0;line-height:1.3;margin-top:5px;transition:font-size .65s cubic-bezier(.3,.8,.2,1),letter-spacing .65s,margin .65s,line-height .65s}
+.nt h1 br{display:none}
+.nt.big{padding:24px 38px 34px;border-radius:42px}
+.hl .nt.big h1{font-size:var(--hfs);letter-spacing:-.04em;line-height:1.02;margin-top:16px}
+.site[dir=rtl] .hl .nt.big h1{letter-spacing:0;line-height:1.3}
+.nt.big h1 br{display:inline}
+/* 2: it is typed into the app's own "Add an item" bar, and lands as a list row */
+/* 3: it arrives, is crossed out, and the product line takes its place */
+.hl s{text-decoration:none;background:linear-gradient(currentColor,currentColor) no-repeat left 58%/0 .07em;transition:background-size .75s cubic-bezier(.4,0,.2,1)}
+.site[dir=rtl] .hl s{background-position:right 58%}
+/* ---------- make it yours: a real settings panel, your phone and your partner's ---------- */
+.studio{margin-top:60px}
+.studio .step{margin-top:0;max-width:640px}
+.nth em{font-style:normal}
+.bar .duo{display:inline-flex;gap:14px;align-items:center}
+/* ---------- third version ---------- */
+/* the headline: smaller, and "one more thing" stays on one line */
+.hl{--hfs:60px;min-height:204px}
+.site[dir=rtl] .hl{--hfs:54px}
+.hl .nt h1{white-space:nowrap}
+.hl .nt h1 small{font-size:inherit;font-weight:inherit;color:inherit}
+.nt.big{padding:20px 34px 30px;border-radius:36px}
+.hl .nt.big h1{margin-top:12px;line-height:1.08}
+.hl .nt.big h1 small{display:block;font-size:.44em;font-weight:500;color:var(--mut);letter-spacing:-.01em;line-height:1.35}
+.site[dir=rtl] .hl .nt.big h1{line-height:1.35}
+/* the look section: nothing to operate. One phone, cut into the three themes */
+.studio{margin-top:60px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0 96px;align-items:center}
+.studio .step{margin-top:0;max-width:640px}
+.facts{list-style:none;margin:44px 0 0;padding:0;max-width:560px;border-top:1px solid var(--line)}
+.facts li{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:13px 0;border-bottom:1px solid var(--line);font-size:16.5px;min-height:52px}
+.facts li>span{color:var(--mut);flex:none}
+.facts b{font-weight:500;text-align:end;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.facts em{font-style:normal}
+.facts .sw i{width:16px;height:16px;border-radius:50%;background:hsl(var(--c) 88% 54%);flex:none}
+.facts .sw em{margin-inline-start:4px}
+.flip{position:relative;width:30px;height:30px;flex:none;perspective:160px}
+.flip img{position:absolute;inset:0;width:100%;height:100%;border-radius:8px;box-shadow:0 0 0 1px var(--line);backface-visibility:hidden;animation:flipA 7s cubic-bezier(.6,0,.3,1) infinite}
+.flip img+img{animation-name:flipB}
+@keyframes flipA{0%,40%{transform:rotateY(0)}50%,90%{transform:rotateY(180deg)}100%{transform:rotateY(360deg)}}
+@keyframes flipB{0%,40%{transform:rotateY(-180deg)}50%,90%{transform:rotateY(0)}100%{transform:rotateY(180deg)}}
+.tri{justify-self:center;position:relative;display:block}
+.tri .dev{--z:var(--sz,.7)}
+.bl{position:absolute;top:0;bottom:0;inset-inline-end:100%;margin-inline-end:18px;width:64px;font-family:var(--mono);font-size:12.5px;color:var(--mut)}
+.bl span{position:absolute;inset-inline-end:0;transform:translateY(-50%);white-space:nowrap;transition:top 1.2s cubic-bezier(.65,0,.2,1),opacity .3s}
+.site[dir=rtl] .bl{font-family:inherit;font-size:13.5px}
+@media (prefers-reduced-motion:reduce){.flip img{animation:none}.flip img+img{display:none}}
+/* ---------- "Also in the app": a ledger. On one side the small text, on the other what the app does instead ---------- */
+.more{margin-top:130px;border-top:1px solid var(--line);padding-top:56px}
+.more .tag::after{content:"";height:1px;background:var(--line);flex:1;max-width:120px}
+.more h2{font-size:42px;margin-top:16px}
+.more ul{list-style:none;margin:40px 0 0;padding:0;border-bottom:1px solid var(--line)}
+.more li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 72px;align-items:center;padding:24px 0 26px;border-top:1px solid var(--line)}
+.more .t.o{margin-inline-start:64px}
+.more .bub{font-size:19px;padding:12px 20px;border-radius:24px;margin-top:8px;transition:color .4s .5s,opacity .4s .5s}
+.more li.in .bub s{background-size:100% 2px}
+.more li.in .bub.in{color:var(--mut)}
+.more li.in .bub.out{opacity:.6}
+.more .f b{font-weight:600;font-size:22px;display:block;letter-spacing:-.01em}
+.more .f p{color:var(--mut);font-size:17.5px;margin-top:5px;max-width:460px}
+@media (prefers-reduced-motion:reduce){.site *{animation:none!important;transition:none!important}.rv{opacity:1!important;transform:none!important}}
