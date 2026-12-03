@@ -2,6 +2,8 @@ package expo.modules.appnightmode
 
 import android.app.UiModeManager
 import android.os.Build
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -26,5 +28,14 @@ class AppNightModeModule : Module() {
       }
       uiModeManager.setApplicationNightMode(next)
     }
+
+    // The cross-fade between themes; see ThemeFade.
+    AsyncFunction("coverWithSnapshot") { promise: Promise ->
+      ThemeFade.cover(appContext.currentActivity) { id -> promise.resolve(id) }
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("revealTheme") { id: Int, through: String? ->
+      ThemeFade.reveal(id, through)
+    }.runOnQueue(Queues.MAIN)
   }
 }
