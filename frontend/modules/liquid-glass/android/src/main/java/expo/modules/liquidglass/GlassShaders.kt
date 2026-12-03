@@ -169,6 +169,100 @@ half4 main(float2 coord) {
     return color;
 }"""
 
+  /** erf, to within 1.5e-7 (Abramowitz and Stegun 7.1.26). */
+  private const val ERF = """
+float erfApprox(float x) {
+    float s = sign(x);
+    float a = abs(x);
+    float t = 1.0 / (1.0 + 0.3275911 * a);
+    float y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-a * a);
+    return s * y;
+}"""
+
+  /**
+   * The soft shadow of a rounded rectangle (`size`, corner `radius`) blurred
+   * by `sigma`, worked out for each pixel instead of drawn and blurred as a
+   * picture of its own on every frame the glass moves. Each row of the shape
+   * is a straight band, whose blur across is exact (erf); the rows are then
+   * added up with the blur's weights, eight at a time, which is the blur down.
+   */
+  const val SHADOW = """
+uniform float2 size;
+uniform float radius;
+uniform float sigma;
+$ERF
+
+// How much of the shape's row at height y (from the middle) covers x, blurred across.
+float rowCover(float x, float y, float2 halfSize, float r) {
+    float corner = max(abs(y) - (halfSize.y - r), 0.0);
+    float halfWidth = halfSize.x - r + sqrt(max(r * r - corner * corner, 0.0));
+    float scale = 1.0 / (sigma * 1.41421356);
+    return 0.5 * (erfApprox((x + halfWidth) * scale) - erfApprox((x - halfWidth) * scale));
+}
+
+half4 main(float2 coord) {
+    float2 halfSize = size * 0.5;
+    float2 p = coord - halfSize;
+    float r = min(radius, min(halfSize.x, halfSize.y));
+    float low = max(-halfSize.y, p.y - 3.0 * sigma);
+    float high = min(halfSize.y, p.y + 3.0 * sigma);
+    if (high <= low) {
+        return half4(0.0);
+    }
+    float stepSize = (high - low) / 8.0;
+    float sum = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float t = low + (float(i) + 0.5) * stepSize;
+        float d = p.y - t;
+        sum += exp(-(d * d) / (2.0 * sigma * sigma)) * rowCover(p.x, t, halfSize, r);
+    }
+    float cover = sum * stepSize / (sigma * 2.50662827);
+    return half4(0.0, 0.0, 0.0, clamp(cover, 0.0, 1.0));
+}"""
+
+  /**
+   * The thin light on the rim, worked out for each pixel instead of drawn as a
+   * blurred line. A blurred line is drawn into a picture of its own and blurred
+   * there, again on every frame the glass moves, which for a whole sheet's edge
+   * cost more than everything else on screen. Here each pixel works out how
+   * much of that blurred line would cover it from its distance to the edge (a
+   * line of half-width `halfWidth` softened by a blur of `sigma`), so it looks
+   * the same and costs one pass. Lit from one side (`directional` 1) it fades
+   * where the edge turns away from the light, as in [HIGHLIGHT].
+   */
+  const val RIM = """
+uniform float2 size;
+uniform float4 cornerRadii;
+uniform float halfWidth;
+uniform float sigma;
+uniform float angle;
+uniform float directional;
+uniform float falloff;
+$ROUNDED_RECT_SDF
+$ERF
+
+half4 main(float2 coord) {
+    float2 halfSize = size * 0.5;
+    float2 centeredCoord = coord - halfSize;
+    float radius = radiusAt(centeredCoord, cornerRadii);
+    float sd = sdRoundedRect(centeredCoord, halfSize, radius);
+    if (sd < -(halfWidth + 5.0 * sigma)) {
+        return half4(0.0);
+    }
+
+    float scale = 1.0 / (sigma * 1.41421356);
+    float cover = 0.5 * (erfApprox((halfWidth - sd) * scale) - erfApprox((-halfWidth - sd) * scale));
+
+    float intensity = 1.0;
+    if (directional > 0.5) {
+        float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
+        float2 grad = gradSdRoundedRect(centeredCoord, halfSize, gradRadius);
+        float2 normal = float2(cos(angle), sin(angle));
+        intensity = pow(abs(dot(grad, normal)), falloff);
+    }
+    return half4(clamp(cover, 0.0, 1.0) * intensity);
+}"""
+
   /** The thin light on the rim: brightest where the edge faces the light. */
   const val HIGHLIGHT = """
 uniform float2 size;
