@@ -5,7 +5,15 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type GestureResponderEvent,
+} from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { AppText } from "@/components/ui/AppText";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -37,6 +45,7 @@ import {
   SkeletonRows,
 } from "@/features/items/components/history/history-parts";
 import { useInvoicesPage } from "@/features/items/components/history/invoices-page";
+import { anchorUnderTouch } from "@/features/items/components/history/menu-anchor";
 import { historyListLabel, OptionMenu, type Anchor } from "@/features/items/components/history/option-menu";
 import { FilterChip, usePurchasesPage } from "@/features/items/components/history/purchases-page";
 import { formatTripWhen, InvoiceView } from "@/features/items/components/history/trip-invoice";
@@ -308,14 +317,17 @@ export default function HistoryScreen() {
     void Haptics.selectionAsync();
   }
 
-  function openLists() {
+  function openLists(event: GestureResponderEvent) {
+    // Where the finger touched the screen: always right, unlike the measured
+    // place, which can come back off by the height of the cards above the chip.
+    const { pageX, pageY } = event.nativeEvent;
     const node = listChipRef.current;
     if (!node) {
       setListsOpen(true);
       return;
     }
     node.measureInWindow((x, y, width, height) => {
-      setListAnchor({ x, y, width, height });
+      setListAnchor(anchorUnderTouch({ x, y, width, height }, pageX, pageY));
       setListsOpen(true);
     });
   }

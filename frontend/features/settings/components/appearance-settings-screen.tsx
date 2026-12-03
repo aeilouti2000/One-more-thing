@@ -53,6 +53,8 @@ import { useTheme } from "@/providers/ThemeProvider";
 
 /** The gallery's cards, left to right. */
 const THEMES: ThemePreference[] = ["system", "light", "dark", "glass"];
+/** Phones the Glass theme is not offered on (below Android 15). */
+const THEMES_WITHOUT_GLASS = THEMES.filter((theme) => theme !== "glass");
 
 const FROST_LABELS: Record<GlassFrost, TranslationKey> = {
   clear: "glassFrostClear",
@@ -235,21 +237,22 @@ function ThemeGallery() {
 
 function ThemeCarousel({ width }: { width: number }) {
   const { t } = useI18n();
-  const { colors, preference, setPreference } = useTheme();
+  const { colors, glassOffered, preference, setPreference } = useTheme();
+  const themes = glassOffered ? THEMES : THEMES_WITHOUT_GLASS;
   const motionOff = useMotionOff();
   const listRef = useAnimatedRef<Animated.ScrollView>();
   const cardWidth = Math.min(CARD_MAX_WIDTH, Math.round(width * CARD_WIDTH_RATIO));
   const step = cardWidth + CARD_GAP;
-  const chosen = Math.max(0, THEMES.indexOf(preference));
+  const chosen = Math.max(0, themes.indexOf(preference));
   // The card nearest the centre: ahead of `chosen` while a swipe is under way.
   const [centred, setCentred] = useState(chosen);
   const scrollX = useSharedValue(chosen * step);
 
   const indexAt = (x: number) => {
     "worklet";
-    return Math.min(THEMES.length - 1, Math.max(0, Math.round(x / step)));
+    return Math.min(themes.length - 1, Math.max(0, Math.round(x / step)));
   };
-  const choose = (index: number) => setPreference(THEMES[index]);
+  const choose = (index: number) => setPreference(themes[index]);
 
   const onScroll = useAnimatedScrollHandler({
     onScroll: (event) => {
@@ -287,7 +290,7 @@ function ThemeCarousel({ width }: { width: number }) {
         onScroll={onScroll}
         scrollEventThrottle={16}
       >
-        {THEMES.map((theme, index) => (
+        {themes.map((theme, index) => (
           <ThemeCard
             key={theme}
             theme={theme}
@@ -303,10 +306,10 @@ function ThemeCarousel({ width }: { width: number }) {
       </Animated.ScrollView>
 
       <AppText className="mt-4 text-center text-xl font-semibold text-cove-ink">
-        {t(THEME_LABELS[THEMES[centred]])}
+        {t(THEME_LABELS[themes[centred]])}
       </AppText>
       <View className="mt-2.5 flex-row items-center justify-center gap-1.5">
-        {THEMES.map((theme, index) => (
+        {themes.map((theme, index) => (
           <View
             key={theme}
             style={{
