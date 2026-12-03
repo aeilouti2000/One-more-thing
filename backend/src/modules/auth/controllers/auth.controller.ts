@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Patch, Post, UseGuards } from "@nestjs/c
 import { AuthGuard } from "@nestjs/passport";
 import { Throttle } from "@nestjs/throttler";
 import { CurrentUser } from "../../../common/current-user.decorator";
+import { refreshTracker } from "../../../common/user-throttler.guard";
 import { User } from "../../../users/user.entity";
 import { AuthService } from "../services/auth.service";
 import {
@@ -86,6 +87,8 @@ export class AuthController {
   }
 
   @Post("refresh")
+  // Per sign-in instead of per IP address (see refreshTracker); the same 10 a minute.
+  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: refreshTracker } })
   refresh(@Body() body: RefreshDto) {
     return this.auth.refresh(body.refreshToken);
   }

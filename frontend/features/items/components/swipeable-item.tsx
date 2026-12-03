@@ -1,6 +1,6 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { PixelRatio, StyleSheet, useWindowDimensions } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
@@ -98,6 +98,21 @@ export function SwipeableItem({
     [],
   );
 
+  // The two lanes (a dozen or more animated styles) are built on the row's
+  // first touch, not with every row: a list opens without them. The touch
+  // lands well before the pan activates (18px) and the lanes stay invisible
+  // until the card has moved 6%, so they are drawn before they show. The card
+  // never waits for them: every swipe acts exactly as it always did.
+  const [lanesBuilt, setLanesBuilt] = useState(false);
+  const lanesReady = useSharedValue(false);
+  useLayoutEffect(() => {
+    if (lanesBuilt) lanesReady.set(true);
+  }, [lanesBuilt, lanesReady]);
+
+  function buildLanes() {
+    setLanesBuilt(true);
+  }
+
   function tick() {
     void Haptics.selectionAsync();
   }
@@ -131,6 +146,9 @@ export function SwipeableItem({
     failOffsetY: [-14, 14],
     // A swipe on the card belongs to the item action, not the list pager.
     block: enabled ? (screenSwipe ?? undefined) : undefined,
+    onBegin: () => {
+      if (!lanesReady.value) runOnJS(buildLanes)();
+    },
     onUpdate: (event) => {
       const width = Math.max(widthSV.value, 1);
       const next = Math.max(-width, Math.min(width, event.translationX));
@@ -208,26 +226,30 @@ export function SwipeableItem({
         style={{ borderRadius: CARD_RADIUS }}
       >
         {/* Swiping right opens the lane on the left edge, and the other way round. */}
-        <ActionLane
-          action={rightAction}
-          label={actionLabel(rightAction, t)}
-          listLabel={rightList}
-          side="left"
-          travel={travel}
-          width={widthSV}
-          armed={armed}
-          far={far}
-        />
-        <ActionLane
-          action={leftAction}
-          label={actionLabel(leftAction, t)}
-          listLabel={leftList}
-          side="right"
-          travel={travel}
-          width={widthSV}
-          armed={armed}
-          far={far}
-        />
+        {lanesBuilt ? (
+          <ActionLane
+            action={rightAction}
+            label={actionLabel(rightAction, t)}
+            listLabel={rightList}
+            side="left"
+            travel={travel}
+            width={widthSV}
+            armed={armed}
+            far={far}
+          />
+        ) : null}
+        {lanesBuilt ? (
+          <ActionLane
+            action={leftAction}
+            label={actionLabel(leftAction, t)}
+            listLabel={leftList}
+            side="right"
+            travel={travel}
+            width={widthSV}
+            armed={armed}
+            far={far}
+          />
+        ) : null}
         <Animated.View style={cardStyle}>{children}</Animated.View>
       </Animated.View>
     </GestureDetector>

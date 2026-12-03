@@ -19,6 +19,8 @@ export type TestApi = {
   /** Signs up a new person and returns their access token and id. */
   signUp: (name?: string) => Promise<{ token: string; userId: string }>;
   close: () => Promise<void>;
+  /** The running Nest app, for tests that look inside it (its database pool, for example). */
+  app: NestExpressApplication;
 };
 
 export async function startTestApi(options: { env?: Record<string, string> } = {}): Promise<TestApi> {
@@ -79,6 +81,7 @@ export async function startTestApi(options: { env?: Record<string, string> } = {
     base,
     call,
     signUp,
+    app,
     close: async () => {
       await app.close();
       await t.drop();

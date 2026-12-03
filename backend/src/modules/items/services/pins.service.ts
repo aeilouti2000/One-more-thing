@@ -268,7 +268,7 @@ export class PinsService {
         continue;
       }
 
-      const created = await this.items.insert({
+      await this.items.insertPlaced({
         homeId,
         listId,
         name: pin.name,
@@ -282,13 +282,7 @@ export class PinsService {
         addedBy: pin.createdBy,
         boughtBy: null,
         boughtAt: null,
-      });
-      await this.items.placeNeeded(
-        homeId,
-        created.id,
-        pin.urgent ? "top" : "after-urgent",
-        created.listId,
-      );
+      }, pin.urgent ? "top" : "after-urgent");
       onList.add(key);
       arrived.push({ name: pin.name, listId });
     }

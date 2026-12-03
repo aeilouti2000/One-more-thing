@@ -26,7 +26,8 @@ describe("PinsService lists", () => {
   };
   const itemsRepo = {
     findNeeded: jest.fn(async () => items),
-    insert: jest.fn(async (input: Record<string, unknown>) => {
+    // Saved and placed in one step, like the real one.
+    insertPlaced: jest.fn(async (input: Record<string, unknown>, _slot?: string) => {
       const row = { id: `i${items.length + 1}`, ...input } as Row;
       items.push(row);
       return row;

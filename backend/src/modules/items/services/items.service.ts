@@ -104,7 +104,7 @@ export class ItemsService {
     const list = await this.resolveList(homeId, input.listId);
     let item: Item;
     try {
-      item = await this.items.insert({
+      item = await this.items.insertPlaced({
         ...(input.id ? { id: input.id } : {}),
         homeId,
         listId: list.id,
@@ -118,14 +118,13 @@ export class ItemsService {
         addedBy: userId,
         boughtBy: null,
         boughtAt: null,
-      });
+      }, input.urgent === true ? "top" : "after-urgent");
     } catch (error) {
       // The same add arrived twice at once: the other one saved it.
       const saved = input.id && isUniqueViolation(error) ? await this.itemWithId(input.id, homeId) : null;
       if (!saved) throw error;
       return (await this.withNames([saved]))[0];
     }
-    await this.items.placeNeeded(homeId, item.id, item.urgent ? "top" : "after-urgent", item.listId);
     const [view] = await this.withNames([item]);
     if (options?.notify !== false) {
       this.notifications.notifyItemAdded({
@@ -251,11 +250,14 @@ export class ItemsService {
       }
       item.listId = fallback.id;
     }
-    const receiptId = item.receiptId;
-    const cost = item.cost === null || item.cost === undefined ? null : Number(item.cost);
     // One step, and only while it's still bought: a double tap or a second
     // phone can't take its price off the invoice twice.
     await this.receipts.manager.transaction(async (manager) => {
+      // Its price and invoice as they are now, under a row lock: a price edited
+      // a moment ago (the trip's price list) comes off the total, not the old one.
+      const locked = await this.lockBought(manager, item.id, item.homeId);
+      const receiptId = locked?.receiptId ?? null;
+      const cost = locked?.cost ?? null;
       const result = await manager.update(
         Item,
         { id: item.id, status: "bought" },
@@ -277,6 +279,11 @@ export class ItemsService {
           HttpStatus.CONFLICT,
         );
       }
+      // Placed in this same step, so no other change sees it back on the list
+      // at its old place.
+      await this.items.placeNeededWithin(manager, item.homeId, [
+        { itemId: item.id, slot: item.urgentBeforeBought ? "top" : "after-urgent", listId: item.listId },
+      ]);
       await this.products.purchaseUndone(manager, item.homeId, item.name);
       if (!receiptId) return;
       // Its own price no longer belongs to the invoice it was on.
@@ -285,12 +292,6 @@ export class ItemsService {
       await this.trips.refreshTimes(manager, [receiptId]);
     });
     const saved = await this.reload(item);
-    await this.items.placeNeeded(
-      saved.homeId,
-      saved.id,
-      saved.urgent ? "top" : "after-urgent",
-      saved.listId,
-    );
     const [view] = await this.withNames([saved]);
     return view;
   }
@@ -304,14 +305,24 @@ export class ItemsService {
         HttpStatus.BAD_REQUEST,
       );
     }
-    const previous = item.cost === null || item.cost === undefined ? 0 : Number(item.cost);
-    item.cost = normalizeCost(cost);
-    const next = item.cost === null || item.cost === undefined ? 0 : Number(item.cost);
-    // Its price is part of its invoice's total, so the total follows the change.
-    const receiptId = item.receiptId;
+    const nextCost = normalizeCost(cost);
+    const next = nextCost === null || nextCost === undefined ? 0 : Number(nextCost);
     await this.receipts.manager.transaction(async (manager) => {
-      await manager.update(Item, { id: item.id, homeId: item.homeId }, { cost: item.cost });
-      if (receiptId && next !== previous) await this.adjustReceiptTotal(manager, receiptId, next - previous);
+      // The old price is read under a row lock: two edits at once each see the
+      // other's result, so the invoice total moves by exactly the difference.
+      const [locked] = (await manager.query(
+        `select cost, receipt_id as "receiptId", status from items where id = $1 and home_id = $2 for update`,
+        [item.id, item.homeId],
+      )) as { cost: string | number | null; receiptId: string | null; status: string }[];
+      if (!locked || locked.status !== "bought") {
+        throw new DomainError("ITEM_NOT_BOUGHT", "Only bought items can have a cost.", HttpStatus.BAD_REQUEST);
+      }
+      const previous = locked.cost === null ? 0 : Number(locked.cost);
+      await manager.update(Item, { id: item.id, homeId: item.homeId }, { cost: nextCost });
+      // Its price is part of its invoice's total, so the total follows the change.
+      if (locked.receiptId && next !== previous) {
+        await this.adjustReceiptTotal(manager, locked.receiptId, next - previous);
+      }
       await this.products.priceChanged(manager, item.homeId, item.name);
     });
     const [view] = await this.withNames([await this.reload(item)]);
@@ -495,9 +506,13 @@ export class ItemsService {
       );
     }
 
-    const source = item.receiptId;
-    const cost = item.cost === null || item.cost === undefined ? null : Number(item.cost);
     await this.receipts.manager.transaction(async (manager) => {
+      // Price and invoice read under a row lock, so a price edit at the same
+      // moment moves with it instead of leaving a total off by the difference.
+      const locked = await this.lockBought(manager, item.id, item.homeId);
+      if (!locked || locked.receiptId === target.id) return;
+      const source = locked.receiptId;
+      const cost = locked.cost;
       await manager.update(Item, { id: item.id }, { receiptId: target.id });
       if (cost !== null) {
         if (source) await this.adjustReceiptTotal(manager, source, -cost);
@@ -573,6 +588,18 @@ export class ItemsService {
           and not exists (select 1 from items i where i.receipt_id = r.id)`,
       [receiptId],
     );
+  }
+
+  /** A bought item's price and invoice, read under a row lock; null when it is no longer bought. */
+  private async lockBought(manager: TripReceiptManager, itemId: string, homeId: string) {
+    const [row] = (await manager.query(
+      `select cost, receipt_id as "receiptId" from items
+        where id = $1 and home_id = $2 and status = 'bought'
+        for update`,
+      [itemId, homeId],
+    )) as { cost: string | number | null; receiptId: string | null }[];
+    if (!row) return null;
+    return { cost: row.cost === null ? null : Number(row.cost), receiptId: row.receiptId };
   }
 
   /** Adds (or removes) an amount; an invoice without a total stays without one. */
@@ -652,12 +679,22 @@ export class ItemsService {
     }
     // Their prices leave the invoice with them, and an invoice left empty goes too.
     await this.receipts.manager.transaction(async (manager) => {
+      // Prices and invoices as they are now, under row locks (a price edited
+      // a moment ago leaves the total, not the one read above).
+      const lockedRows = (await manager.query(
+        `select cost, receipt_id as "receiptId" from items
+          where id = any($1) and home_id = $2 and receipt_id is not null
+          for update`,
+        [uniqueIds, membership.homeId],
+      )) as { cost: string | number | null; receiptId: string }[];
       await manager.delete(Item, { id: In(uniqueIds), homeId: membership.homeId });
-      for (const item of invoiced) {
-        const cost = item.cost === null || item.cost === undefined ? 0 : Number(item.cost);
-        if (cost > 0) await this.adjustReceiptTotal(manager, item.receiptId as string, -cost);
+      for (const row of lockedRows) {
+        const cost = row.cost === null ? 0 : Number(row.cost);
+        if (cost > 0) await this.adjustReceiptTotal(manager, row.receiptId, -cost);
       }
-      const tripIds = [...new Set(invoiced.map((item) => item.receiptId as string))];
+      const tripIds = [
+        ...new Set([...invoiced, ...lockedRows].map((row) => row.receiptId as string)),
+      ];
       for (const receiptId of tripIds) {
         await this.deleteIfEmpty(manager, receiptId);
       }
@@ -682,9 +719,11 @@ export class ItemsService {
     );
     const became = urgent ? changing : [];
 
-    for (const item of became) {
-      await this.items.placeNeeded(item.homeId, item.id, "top", item.listId);
-    }
+    // One pass for all of them, with the same result as placing each in turn.
+    await this.items.placeNeededSequence(
+      membership.homeId,
+      became.map((item) => ({ itemId: item.id, slot: "top" as const, listId: item.listId })),
+    );
 
     if (became.length > 0) {
       const actorName = (await this.items.findUserName(userId)) ?? "Member";
@@ -805,22 +844,14 @@ export class ItemsService {
     }
 
     const moving = rows.filter((item) => item.listId !== list.id);
-    await this.items.patchNeeded(
-      moving.map((item) => item.id),
+    // Moved and placed in one transaction (one pass, the same result as placing
+    // each in turn), so nobody sees them on the new list before they have a place.
+    await this.items.placeNeededSequence(
       membership.homeId,
-      { listId: list.id },
+      moving.map((item) => ({ itemId: item.id, slot: item.urgent ? ("top" as const) : ("after-urgent" as const), listId: list.id })),
+      { ids: moving.map((item) => item.id), changes: { listId: list.id } },
     );
-    let moved = 0;
-    for (const item of moving) {
-      await this.items.placeNeeded(
-        membership.homeId,
-        item.id,
-        item.urgent ? "top" : "after-urgent",
-        list.id,
-      );
-      moved += 1;
-    }
-    return { moved, listId: list.id };
+    return { moved: moving.length, listId: list.id };
   }
 
   async lists(userId: string, homeId: string) {

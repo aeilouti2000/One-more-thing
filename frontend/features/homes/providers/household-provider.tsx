@@ -34,6 +34,18 @@ const FOREGROUND_REFRESH_MS = 60_000;
 
 const HouseholdContext = createContext<HouseholdContextValue | null>(null);
 
+/**
+ * The home and the list of homes, or the error that stopped them. A result
+ * instead of a throw: the React Compiler can't compile a provider whose
+ * try/catch holds conditions.
+ */
+function loadHomes() {
+  return Promise.all([fetchMyHousehold(), fetchMyHomes()]).then(
+    ([next, listed]) => ({ ok: true as const, next, listed }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+}
+
 export function HouseholdProvider({ children }: { children: ReactNode }) {
   const { user, isLoading: isAuthLoading } = useAuth();
   const [household, setHousehold] = useState<Household | null>(null);
@@ -86,14 +98,16 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       return null;
     }
 
-    try {
-      const [next, listed] = await Promise.all([fetchMyHousehold(), fetchMyHomes()]);
-      if (
-        currentUserIdRef.current !== initiatingUserId ||
-        requestSequenceRef.current !== requestSequence
-      ) {
-        return null;
-      }
+    const loaded = await loadHomes();
+    if (
+      currentUserIdRef.current !== initiatingUserId ||
+      requestSequenceRef.current !== requestSequence
+    ) {
+      return null;
+    }
+
+    if (loaded.ok) {
+      const { next, listed } = loaded;
       lastLoadRef.current = Date.now();
       // The saved copy answered instead of the server: ask again shortly.
       if (listed.offline) wakeRetry.stale();
@@ -116,28 +130,23 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       setError(listed.error && isOfflineMessage(listed.error) ? null : listed.error);
       setIsLoading(false);
       return next;
-    } catch (error) {
-      if (
-        currentUserIdRef.current !== initiatingUserId ||
-        requestSequenceRef.current !== requestSequence
-      ) {
-        return null;
-      }
-      const offline = isOfflineError(error);
-      if (offline) wakeRetry.stale();
-      const cached = offline ? readCachedHousehold() : null;
-      if (cached?.household) {
-        setHousehold(cached.household);
-        setHomes(cached.homes);
-        setError(null);
-        setIsLoading(false);
-        return cached.household;
-      }
-      setError(formatAppError(error));
-      setLoadFailed(true);
-      setIsLoading(false);
-      return null;
     }
+
+    const { error } = loaded;
+    const offline = isOfflineError(error);
+    if (offline) wakeRetry.stale();
+    const cached = offline ? readCachedHousehold() : null;
+    if (cached?.household) {
+      setHousehold(cached.household);
+      setHomes(cached.homes);
+      setError(null);
+      setIsLoading(false);
+      return cached.household;
+    }
+    setError(formatAppError(error));
+    setLoadFailed(true);
+    setIsLoading(false);
+    return null;
   }, [userId, wakeRetry]);
 
   useEffect(() => {

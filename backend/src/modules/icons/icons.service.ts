@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { HttpStatus, Inject, Injectable } from "@nestjs/common";
 import { DataSource } from "typeorm";
 import { DomainError } from "../../common/domain.error";
-import { NotAPhotoError, openPhoto } from "../../common/storage/images";
+import { inPhotoQueue, NotAPhotoError, openPhoto, PhotoQueueFullError, photosBusy } from "../../common/storage/images";
 import { iconKey } from "../../common/storage/keys";
 import { STORAGE, type Storage } from "../../common/storage/storage";
 import { HomesService } from "../homes/services/homes.service";
@@ -73,11 +73,14 @@ export class IconsService {
     let webp: Buffer;
     try {
       // A centred square, small enough for a row icon; WebP keeps transparency.
-      webp = await (await openPhoto(file.buffer))
-        .resize({ width: ICON_SIDE, height: ICON_SIDE, fit: "cover", position: "centre" })
-        .webp({ quality: 82 })
-        .toBuffer();
+      webp = await inPhotoQueue(async () =>
+        (await openPhoto(file.buffer))
+          .resize({ width: ICON_SIDE, height: ICON_SIDE, fit: "cover", position: "centre" })
+          .webp({ quality: 82 })
+          .toBuffer(),
+      );
     } catch (error) {
+      if (error instanceof PhotoQueueFullError) throw photosBusy();
       if (error instanceof NotAPhotoError || error instanceof Error) {
         throw new DomainError("IMAGE_INVALID", "That photo couldn't be read.", HttpStatus.BAD_REQUEST);
       }

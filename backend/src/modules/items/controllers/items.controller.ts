@@ -14,6 +14,7 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { FileInterceptor } from "@nestjs/platform-express";
+import { Throttle } from "@nestjs/throttler";
 import { CurrentUser } from "../../../common/current-user.decorator";
 import { User } from "../../../users/user.entity";
 import {
@@ -174,6 +175,8 @@ export class ItemsController {
 
   /** Multipart field "image". The server resizes it and strips metadata. */
   @Put("items/:itemId/image")
+  // Per person (see UserThrottlerGuard): photos are heavy for the server.
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @UseInterceptors(FileInterceptor("image", { limits: { fileSize: 15 * 1024 * 1024, files: 1 } }))
   setImage(
     @CurrentUser() user: User,

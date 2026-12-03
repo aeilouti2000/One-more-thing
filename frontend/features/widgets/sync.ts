@@ -12,6 +12,7 @@ import { fetchPins, type Pin } from "@/features/items/api/pins";
 import type { Purchase } from "@/features/items/types/purchase";
 import { resolvePreferredListId } from "@/features/items/utils/list-storage";
 import { emitListChanged } from "@/features/items/utils/list-sync";
+import { qk, readCache } from "@/features/offline/query-client";
 // Every kind of waiting change must be known here too: this file also runs
 // with no screen (the widget's background task).
 import "@/features/offline/changes";
@@ -229,10 +230,15 @@ async function runSync(): Promise<{ retry: boolean }> {
       ? await sendActions(household, user.id)
       : { done: [], retry: false };
 
-  const [itemsResult, listsResult, pinsResult] = await Promise.all([
-    loadHomeItems(household.id),
-    fetchLists(household.id),
-    fetchPins(household.id),
+  // One request: the home's sync brings the lists and pins too (whole, with
+  // every answer that changed something) and saves them with the items.
+  // Only a phone that never saved them asks their own endpoints.
+  const itemsResult = await loadHomeItems(household.id);
+  const savedLists = readCache<HomeList[]>(qk.lists(household.id));
+  const savedPins = readCache<Pin[]>(qk.pins(household.id));
+  const [listsResult, pinsResult] = await Promise.all([
+    savedLists ? { lists: savedLists, error: null } : fetchLists(household.id),
+    savedPins ? { pins: savedPins, error: null } : fetchPins(household.id),
   ]);
   const fresh = !itemsResult.error && !listsResult.error && !pinsResult.error;
   if (!readSession()) {

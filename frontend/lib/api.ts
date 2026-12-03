@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import "@/features/auth/utils/session-storage";
 import { reportRequestFailed, reportRequestOk, startNetworkWatch } from "@/features/offline/network";
 import { clearOfflineData, setCacheOwner } from "@/features/offline/query-client";
+import { parseRetryAfter } from "@/features/offline/rules";
 import { readSecureTokens, writeSecureTokens } from "@/lib/secure-tokens";
 import { withTimeout } from "@/lib/with-timeout";
 
@@ -83,12 +84,15 @@ export class ApiError extends Error {
   code?: string;
   /** HTTP status, when the server answered. */
   status?: number;
+  /** How long the server asked to wait before trying again (`Retry-After`). */
+  retryAfterMs?: number;
 
-  constructor(message: string, code?: string, status?: number) {
+  constructor(message: string, code?: string, status?: number, retryAfterMs?: number) {
     super(message);
     this.name = "ApiError";
     this.code = code;
     this.status = status;
+    if (retryAfterMs !== undefined) this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -184,9 +188,9 @@ function clearSession() {
   emit(null);
 }
 
-function errorFromBody(body: unknown, status: number) {
+function errorFromBody(body: unknown, status: number, retryAfterMs?: number) {
   if (!body || typeof body !== "object") {
-    return new ApiError(`Request failed (${status})`, undefined, status);
+    return new ApiError(`Request failed (${status})`, undefined, status, retryAfterMs);
   }
   const record = body as { message?: unknown; code?: unknown };
   const message = Array.isArray(record.message)
@@ -195,14 +199,35 @@ function errorFromBody(body: unknown, status: number) {
       ? record.message
       : `Request failed (${status})`;
   const code = typeof record.code === "string" ? record.code : undefined;
-  return new ApiError(message, code, status);
+  return new ApiError(message, code, status, retryAfterMs);
 }
 
-let refreshTask: Promise<boolean> | null = null;
+function retryAfterOf(response: Response) {
+  try {
+    return parseRetryAfter(response.headers?.get("Retry-After"));
+  } catch {
+    return undefined;
+  }
+}
 
-async function refreshSession() {
+/**
+ * How renewing the session went:
+ * - renewed: new tokens are stored;
+ * - ended: the server ended the session; this phone is signed out;
+ * - replaced: the stored session changed meanwhile (renewed by another
+ *   request, or signed out or in again); the stored one is what counts now;
+ * - unanswered: no answer at all (the app now counts as offline);
+ * - failed: the server answered but could not renew it now (busy, restarting).
+ */
+type RefreshOutcome =
+  | { kind: "renewed" | "ended" | "replaced" | "unanswered" }
+  | { kind: "failed"; status: number; retryAfterMs?: number };
+
+let refreshTask: Promise<RefreshOutcome> | null = null;
+
+async function refreshSession(): Promise<RefreshOutcome> {
   const current = readSession();
-  if (!current) return false;
+  if (!current) return { kind: "ended" };
 
   let response: Response;
   try {
@@ -216,26 +241,46 @@ async function refreshSession() {
     reportRequestOk();
   } catch {
     reportRequestFailed();
-    return false;
+    return { kind: "unanswered" };
   }
 
+  // Signed out (or signed in as someone else) while this was on its way: this
+  // answer is about a session that is gone, so it must not touch the new one.
+  const stillCurrent = () => readSession()?.refreshToken === current.refreshToken;
+
   if (response.status === 401) {
+    if (!stillCurrent()) return { kind: "replaced" };
     // The session is over (ended elsewhere, or expired): leave nothing of the
     // account on this phone.
     clearOfflineData();
     clearSession();
-    return false;
+    return { kind: "ended" };
   }
 
-  if (!response.ok) return false;
+  if (!response.ok) {
+    // Busy, restarting or rate limited: try again later. Any other refusal (a
+    // proxy's 403, a 404) is no answer from the API itself: the change waits
+    // like one sent without a connection, and the session is kept.
+    if (response.status === 408 || response.status === 429 || response.status >= 500) {
+      return { kind: "failed", status: response.status, retryAfterMs: retryAfterOf(response) };
+    }
+    return { kind: "unanswered" };
+  }
 
   const next = (await response.json().catch(() => null)) as AuthSession | null;
-  if (!next?.accessToken || !next.refreshToken) return false;
-  // Signed out (or signed in as someone else) while this was on its way:
-  // don't bring the old session back.
-  if (readSession()?.refreshToken !== current.refreshToken) return false;
+  if (!stillCurrent()) return { kind: "replaced" };
+  // An answer that can't be read: like a busy server, try again later.
+  if (!next?.accessToken || !next.refreshToken) return { kind: "failed", status: response.status };
   writeSession(next);
-  return true;
+  return { kind: "renewed" };
+}
+
+/** One refresh at a time; requests rejected meanwhile wait for it. */
+function sharedRefresh() {
+  refreshTask ??= refreshSession().finally(() => {
+    refreshTask = null;
+  });
+  return refreshTask;
 }
 
 async function request<T>(path: string, init: RequestInit = {}, auth = true, allowRefresh = true): Promise<T> {
@@ -248,6 +293,10 @@ async function request<T>(path: string, init: RequestInit = {}, auth = true, all
   }
 
   const session = auth ? readSession() : null;
+  /** The token this request carries; a 401 is about this one, not a newer one. */
+  const sentToken = session?.accessToken ?? null;
+  /** Who sent it: a retry never goes out under another account's session. */
+  const sentBy = session?.user?.id ?? null;
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
 
   let response: Response;
@@ -279,19 +328,35 @@ async function request<T>(path: string, init: RequestInit = {}, auth = true, all
       throw unauthorizedError;
     }
 
-    refreshTask ??= refreshSession().finally(() => {
-      refreshTask = null;
-    });
-    const refreshed = await refreshTask;
-    if (refreshed) return request<T>(path, init, true, false);
-    if (!readSession()) throw new ApiError("Sign in required", "NOT_SIGNED_IN");
+    // Rejected because its token was already replaced (a refresh finished while
+    // it was on its way): send it again with the stored one, no new refresh.
+    const stored = readSession();
+    if (stored && sentToken && stored.accessToken !== sentToken) {
+      if (stored.user?.id !== sentBy) throw new ApiError("Sign in required", "NOT_SIGNED_IN");
+      return request<T>(path, init, true, false);
+    }
+
+    const outcome = await sharedRefresh();
+    const now = readSession();
+    if (now && now.user?.id !== sentBy) throw new ApiError("Sign in required", "NOT_SIGNED_IN");
+    if (outcome.kind === "renewed" || (outcome.kind === "replaced" && now)) {
+      return request<T>(path, init, true, false);
+    }
+    if (!now) throw new ApiError("Sign in required", "NOT_SIGNED_IN");
+    if (outcome.kind === "failed") {
+      // The server answered but could not renew the session just now. Still
+      // "NETWORK" for the screens (they show the saved copy, as with no
+      // connection), but with the server's status, so waiting changes back off
+      // instead of retrying at once.
+      throw new ApiError("Request failed", "NETWORK", outcome.status, outcome.retryAfterMs);
+    }
     throw new ApiError("Request failed", "NETWORK");
   }
 
   if (response.status === 204) return undefined as T;
 
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw errorFromBody(body, response.status);
+  if (!response.ok) throw errorFromBody(body, response.status, retryAfterOf(response));
   return body as T;
 }
 

@@ -29,6 +29,19 @@ export interface IItemsRepository {
   findByHome(homeId: string): Promise<Item[]>;
   insert(input: NewItemInput): Promise<Item>;
   /**
+   * A new needed item, saved and placed (top, or right after the urgent ones)
+   * in one transaction, so no other change sees it before it has its place.
+   */
+  insertPlaced(input: NewItemInput, slot: "top" | "after-urgent"): Promise<Item>;
+  /** Several new needed items, saved and placed in this order after the list's urgent ones, in one transaction. */
+  insertManyPlaced(inputs: NewItemInput[], listId: string): Promise<Item[]>;
+  /** Places items inside a transaction the caller already has open (after its own writes). */
+  placeNeededWithin(
+    manager: EntityManager,
+    homeId: string,
+    placements: { itemId: string; slot: "top" | "after-urgent"; listId?: string | null }[],
+  ): Promise<void>;
+  /**
    * Writes only these columns. Never save a whole loaded item: a copy read a
    * moment ago would put back whatever someone else changed since (a "bought"
    * from the other phone, a new order).
@@ -69,8 +82,6 @@ export interface IItemsRepository {
   releaseDueLater(homeId?: string): Promise<{ id: string; homeId: string; listId: string; name: string }[]>;
   /** Several new needed items in one statement, in the order given. */
   insertMany(inputs: NewItemInput[]): Promise<Item[]>;
-  /** Puts these needed items, in this order, right after the list's urgent ones. */
-  placeNeededMany(homeId: string, itemIds: string[], listId: string): Promise<void>;
   /** The newest item with this name in the home, any status (case-insensitive). */
   findLatestByName(homeId: string, name: string): Promise<Item | null>;
   /** How many items each person added to a list of the home since a moment. */
@@ -88,6 +99,16 @@ export interface IItemsRepository {
     itemId: string,
     slot: "top" | "after-urgent",
     listId?: string,
+  ): Promise<void>;
+  /**
+   * Several placements, applied one after another as if each were made on its
+   * own, with one read and one write per list.
+   */
+  placeNeededSequence(
+    homeId: string,
+    placements: { itemId: string; slot: "top" | "after-urgent"; listId?: string | null }[],
+    /** Applied first, to these still-needed items, in the same transaction (a move to another list). */
+    patch?: { ids: string[]; changes: ItemPatch },
   ): Promise<void>;
   applyNeededOrder(homeId: string, ids: string[]): Promise<boolean>;
   reassignCategory(homeId: string, categoryId: string, fallback: string): Promise<void>;

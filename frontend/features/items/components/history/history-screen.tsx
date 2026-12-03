@@ -63,7 +63,7 @@ import type { Purchase } from "@/features/items/types/purchase";
 import { formatMoney, summarizeSpend } from "@/features/items/utils/currency";
 import { collectAllPages, monthOptions, stepMonth } from "@/features/items/utils/history";
 import { localPurchases, localStats, localTripItems, localTrips } from "@/features/items/utils/history-local";
-import { canUndoBought } from "@/features/items/utils/share-list";
+import { canUndoBought, UNDO_BOUGHT_MS } from "@/features/items/utils/share-list";
 import { readCachedHistoryLists, readCachedLists } from "@/features/offline/saved";
 import { useWideLayout } from "@/hooks/use-wide-layout";
 import { formatAppError } from "@/lib/errors";
@@ -268,12 +268,18 @@ export default function HistoryScreen() {
   // Move targets ignore the list filter: any trip of the same month.
   const moveTrips = useHistoryTrips(homeId, month, null, movingItem !== null);
 
-  const hasUndo = purchasesList.purchases.some((item) => canUndoBought(item.boughtAt, now));
+  // A row's undo button goes when its undo window closes. Rather than ticking
+  // every second while any window is open (a render of the whole page each
+  // time, hidden tab included), move the clock once, when the next one closes.
+  const nextUndoEnd = soonestUndoEnd(purchasesList.purchases, now);
   useEffect(() => {
-    if (!hasUndo) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [hasUndo]);
+    if (nextUndoEnd === null) return;
+    const timer = setTimeout(
+      () => setNow(Math.max(Date.now(), nextUndoEnd)),
+      Math.max(0, nextUndoEnd - Date.now()) + 1,
+    );
+    return () => clearTimeout(timer);
+  }, [nextUndoEnd]);
 
   if (!costsEnabled && mode === "invoice") setMode("list");
 
@@ -381,14 +387,15 @@ export default function HistoryScreen() {
       if (result.error) setMessage(result.error);
     } catch (error) {
       setMessage(formatAppError(error));
-    } finally {
-      setCsvBusy(false);
     }
+    // No `finally` (the React Compiler can't compile it): every path above
+    // reaches this line.
+    setCsvBusy(false);
   }
 
   async function onRefresh() {
     setIsRefreshing(true);
-    try {
+    const reload = async () => {
       reloadHistory(homeId);
       await refresh();
       if (homeId) {
@@ -396,9 +403,9 @@ export default function HistoryScreen() {
         if (!active.error) setActiveLists(active.lists);
         if (!history.error) setHistoryLists(history.lists);
       }
-    } finally {
-      setIsRefreshing(false);
-    }
+    };
+    // `.finally()` rather than try/finally, which the React Compiler can't compile.
+    await reload().finally(() => setIsRefreshing(false));
   }
 
   // The item and trip shown: the freshest copy among the loaded pages.
@@ -678,66 +685,28 @@ export default function HistoryScreen() {
     />
   );
 
-  /**
-   * One page's list. Both pages stay built: the one not shown waits, see-through
-   * and untouchable, under the shown one, so the switch only swaps which one is
-   * seen instead of building a whole page while the screen is empty.
-   */
-  const pageList = (pageModel: PageModel, id: HistoryMode) => {
-    const shown = mode === id;
-    const renderPageRow = pageModel.renderRow as (row: { key: string }) => ReactElement | null;
-    return (
-      <View
-        key={id}
-        style={[StyleSheet.absoluteFill, shown ? null : { opacity: 0 }]}
-        pointerEvents={shown ? "auto" : "none"}
-        importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
-        accessibilityElementsHidden={!shown}
-      >
-        <FlatList
-          ref={(list) => {
-            listRefs.current[id] = list;
-          }}
-          data={pageModel.rows}
-          keyExtractor={(row) => row.key}
-          renderItem={({ item, index }) => (
-            <SlideRow rowKey={`${pageModel.key}:${item.key}`} index={index}>
-              {renderPageRow(item)}
-            </SlideRow>
-          )}
-          ListHeaderComponent={
-            <View>
-              <PinnedHeaderSlot>{band}</PinnedHeaderSlot>
-              <SlideRow rowKey="header" index={0} still>
-                {shown ? <ToastMessage message={message} onDismiss={() => setMessage(null)} /> : null}
-                {shown ? <ToastMessage message={notice} tone="success" onDismiss={() => setNotice(null)} /> : null}
-                {pageModel.header}
-              </SlideRow>
-            </View>
-          }
-          onEndReached={shown ? pageModel.onEndReached : undefined}
-          onEndReachedThreshold={0.6}
-          contentContainerStyle={{
-            paddingHorizontal: spacing.screen,
-            paddingTop: spacing.sm,
-            paddingBottom: 128,
-          }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          removeClippedSubviews={false}
-          refreshControl={
-            <PageRefreshControl
-              refreshing={isRefreshing}
-              onRefresh={() => void onRefresh()}
-              tintColor={colors.accentText}
-              colors={[colors.accentText]}
-              progressBackgroundColor={scheme === "dark" ? colors.deep : colors.white}
-            />
-          }
-        />
-      </View>
-    );
+  const registerList = (id: HistoryMode, list: FlatList<{ key: string }> | null) => {
+    listRefs.current[id] = list;
   };
+  const dismissMessage = () => setMessage(null);
+  const dismissNotice = () => setNotice(null);
+  const refreshFromPull = () => void onRefresh();
+  const pageList = (pageModel: PageModel, id: HistoryMode) => (
+    <HistoryPageList
+      key={id}
+      id={id}
+      shown={mode === id}
+      page={pageModel}
+      band={band}
+      message={message}
+      notice={notice}
+      onDismissMessage={dismissMessage}
+      onDismissNotice={dismissNotice}
+      refreshing={isRefreshing}
+      onRefresh={refreshFromPull}
+      onList={registerList}
+    />
+  );
 
   const listScreen = (
     <Screen
@@ -956,6 +925,106 @@ const shownRows = new Set<string>();
  * One part of the list: follows the swipe between pages, and fades in the
  * first time it appears (280 ms, a few rows staggered). Animations off: no fade.
  */
+/**
+ * One page's list. Both pages stay built: the one not shown waits, see-through
+ * and untouchable, under the shown one, so the switch only swaps which one is
+ * seen instead of building a whole page while the screen is empty.
+ *
+ * A component of its own, so its row renderer and header stay the same from
+ * one render to the next (the React Compiler keeps them) unless what they
+ * show changed: a new renderer would redraw every visible row.
+ */
+function HistoryPageList({
+  id,
+  shown,
+  page,
+  band,
+  message,
+  notice,
+  onDismissMessage,
+  onDismissNotice,
+  refreshing,
+  onRefresh,
+  onList,
+}: {
+  id: HistoryMode;
+  shown: boolean;
+  page: PageModel;
+  band: ReactNode;
+  message: string | null;
+  notice: string | null;
+  onDismissMessage: () => void;
+  onDismissNotice: () => void;
+  refreshing: boolean;
+  onRefresh: () => void;
+  onList: (id: HistoryMode, list: FlatList<{ key: string }> | null) => void;
+}) {
+  const { colors, scheme } = useTheme();
+  const renderPageRow = page.renderRow as (row: { key: string }) => ReactElement | null;
+  const pageKey = page.key;
+  return (
+    <View
+      style={[StyleSheet.absoluteFill, shown ? null : { opacity: 0 }]}
+      pointerEvents={shown ? "auto" : "none"}
+      importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
+      accessibilityElementsHidden={!shown}
+    >
+      <FlatList
+        ref={(list) => onList(id, list)}
+        data={page.rows}
+        keyExtractor={(row) => row.key}
+        renderItem={({ item, index }) => (
+          <SlideRow rowKey={`${pageKey}:${item.key}`} index={index}>
+            {renderPageRow(item)}
+          </SlideRow>
+        )}
+        ListHeaderComponent={
+          <View>
+            <PinnedHeaderSlot>{band}</PinnedHeaderSlot>
+            <SlideRow rowKey="header" index={0} still>
+              {shown ? <ToastMessage message={message} onDismiss={onDismissMessage} /> : null}
+              {shown ? <ToastMessage message={notice} tone="success" onDismiss={onDismissNotice} /> : null}
+              {page.header}
+            </SlideRow>
+          </View>
+        }
+        onEndReached={shown ? page.onEndReached : undefined}
+        onEndReachedThreshold={0.6}
+        contentContainerStyle={{
+          paddingHorizontal: spacing.screen,
+          paddingTop: spacing.sm,
+          paddingBottom: 128,
+        }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        removeClippedSubviews={false}
+        refreshControl={
+          <PageRefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.accentText}
+            colors={[colors.accentText]}
+            progressBackgroundColor={scheme === "dark" ? colors.deep : colors.white}
+          />
+        }
+      />
+    </View>
+  );
+}
+
+/** When the first undo window still open at `now` closes; null when none is. */
+function soonestUndoEnd(purchases: readonly Purchase[], now: number) {
+  let soonest: number | null = null;
+  for (const item of purchases) {
+    if (!item.boughtAt) continue;
+    const end = new Date(item.boughtAt).getTime() + UNDO_BOUGHT_MS;
+    // Open exactly when canUndoBought says so: end > now.
+    if (!Number.isFinite(end) || end <= now) continue;
+    if (soonest === null || end < soonest) soonest = end;
+  }
+  return soonest;
+}
+
 function SlideRow({
   rowKey,
   index,

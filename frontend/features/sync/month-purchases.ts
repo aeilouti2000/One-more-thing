@@ -3,6 +3,7 @@ import { toPurchase, type ItemResponse } from "@/features/items/api/items";
 import type { Purchase } from "@/features/items/types/purchase";
 import { qk, queryClient, readCache } from "@/features/offline/query-client";
 import { monthOfWindowStart, withOlderMonths } from "@/features/sync/apply";
+import { monthsToForget } from "@/features/sync/saved-months";
 import type { SyncState } from "@/features/sync/types";
 
 export { withOlderMonths };
@@ -36,17 +37,46 @@ export async function loadMonthPurchases(homeId: string, month: string): Promise
   return items;
 }
 
+const MONTH_KEY = "monthPurchases";
+
+/** Keeps the saved months to a few recent ones (see saved-months.ts). */
+function forgetOldMonths() {
+  const cache = queryClient.getQueryCache();
+  const queries = cache.findAll({ queryKey: [MONTH_KEY] });
+  const forget = new Set(
+    monthsToForget(
+      queries.map((query) => ({
+        id: query.queryHash,
+        month: String(query.queryKey[2] ?? ""),
+        inUse: query.getObserversCount() > 0,
+      })),
+    ),
+  );
+  if (forget.size === 0) return;
+  // Removing a query also removes it from the copy saved on the phone.
+  for (const query of queries) if (forget.has(query.queryHash)) cache.remove(query);
+}
+
+// What earlier runs saved, before anything is on screen.
+forgetOldMonths();
+
 /**
  * Purchases of months the phone does not hold, loaded once and kept with the
- * saved copy (so a recap seen once also opens offline).
+ * saved copy (so a recap seen once also opens offline). Only the most recent
+ * few months stay saved.
  */
 export function useOlderMonths(homeId: string | null | undefined, months: string[]): Purchase[] {
   const wanted = homeId ? months.filter((month) => !monthOnPhone(homeId, month)) : [];
   const results = useQueries(
     {
       queries: wanted.map((month) => ({
-        queryKey: ["monthPurchases", homeId, month] as const,
-        queryFn: () => loadMonthPurchases(homeId as string, month),
+        queryKey: [MONTH_KEY, homeId, month] as const,
+        queryFn: async () => {
+          const items = await loadMonthPurchases(homeId as string, month);
+          // After this answer is in the cache (and on screen, so it is kept).
+          setTimeout(forgetOldMonths, 0);
+          return items;
+        },
         staleTime: 10 * 60_000,
         enabled: Boolean(homeId),
       })),

@@ -1,7 +1,29 @@
 import sharp from "sharp";
 import { rgbaToThumbHash } from "thumbhash";
+import { inPhotoQueue } from "./photo-queue";
 
-/** Refuse decompression bombs: ~50 MP is far above any phone camera. */
+export { inPhotoQueue, PhotoQueueFullError, photosBusy } from "./photo-queue";
+
+/**
+ * Memory on the server is small (512 MB on the free plan) and a decoded photo
+ * is large (a 50 MP photo is about 150 MB of pixels). So:
+ *
+ * - libvips (the library under sharp) uses one worker thread and keeps no cache
+ *   of decoded images between requests;
+ * - one photo is processed at a time (`inPhotoQueue`), a few more may wait, and
+ *   beyond that the upload is answered "busy" so the app tries again;
+ * - each photo is decoded once, straight to 1280 px (for JPEG the decoder
+ *   itself shrinks while reading), and the smaller sizes come from that copy.
+ *
+ * See https://sharp.pixelplumbing.com/api-utility#concurrency and #cache.
+ */
+sharp.concurrency(1);
+sharp.cache(false);
+
+/**
+ * Refuse decompression bombs. The app sends photos as the camera took them
+ * (only JPEG-compressed), so this stays above any phone camera's default size.
+ */
 export const MAX_INPUT_PIXELS = 50_000_000;
 const PHOTO_FORMATS = new Set(["jpeg", "png", "webp", "heif", "avif"]);
 
@@ -16,6 +38,13 @@ export async function openPhoto(buffer: Buffer) {
   // rotate() applies the camera's EXIF orientation; outputs carry no metadata,
   // so location and device details are dropped.
   return source.rotate();
+}
+
+type RawImage = { data: Buffer; info: { width: number; height: number; channels: 1 | 2 | 3 | 4 } };
+
+function fromRaw(image: RawImage) {
+  const { width, height, channels } = image.info;
+  return sharp(image.data, { raw: { width, height, channels } });
 }
 
 /**
@@ -33,23 +62,24 @@ export async function thumbHashOf(image: sharp.Sharp) {
 }
 
 /** The two sizes stored for an item photo, and its placeholder. */
-export async function photoVariants(buffer: Buffer) {
-  const image = await openPhoto(buffer);
-  const full = await image
-    .clone()
-    .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
-    .jpeg({ quality: 78, mozjpeg: true })
-    .toBuffer({ resolveWithObject: true });
-  const thumb = await image
-    .clone()
-    .resize({ width: 256, height: 256, fit: "inside", withoutEnlargement: true })
-    .jpeg({ quality: 72, mozjpeg: true })
-    .toBuffer();
-  return {
-    full: full.data,
-    width: full.info.width,
-    height: full.info.height,
-    thumb,
-    thumbhash: await thumbHashOf(image),
-  };
+export function photoVariants(buffer: Buffer) {
+  return inPhotoQueue(async () => {
+    // Decoded once, to the largest size kept; everything else comes from it.
+    const sized = (await (await openPhoto(buffer))
+      .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
+      .raw()
+      .toBuffer({ resolveWithObject: true })) as RawImage;
+    const full = await fromRaw(sized).jpeg({ quality: 78, mozjpeg: true }).toBuffer();
+    const thumb = await fromRaw(sized)
+      .resize({ width: 256, height: 256, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 72, mozjpeg: true })
+      .toBuffer();
+    return {
+      full,
+      width: sized.info.width,
+      height: sized.info.height,
+      thumb,
+      thumbhash: await thumbHashOf(fromRaw(sized)),
+    };
+  });
 }

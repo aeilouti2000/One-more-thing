@@ -10,6 +10,7 @@ import { isOnline, probeNow } from "@/features/offline/network";
 import { changeEpoch, hasPending, noteStaleRead } from "@/features/offline/outbox";
 import { cacheOwner, qk, queryClient, readCache, writeCache } from "@/features/offline/query-client";
 import { deletedOf, mergeItems, mergeProducts, mergeTrips } from "@/features/sync/apply";
+import { createSharedRuns } from "@/features/sync/shared-run";
 import type { ChangesAnswer, HomeIconRow, Product, SyncState, Trip } from "@/features/sync/types";
 import { api, ApiError } from "@/lib/api";
 import { formatAppError, isOfflineError } from "@/lib/errors";
@@ -36,8 +37,24 @@ export function onSynced(listener: SyncListener) {
   };
 }
 
-const inflight = new Map<string, Promise<SyncResult>>();
-const again = new Set<string>();
+type FinishedListener = (homeId: string, result: SyncResult) => void;
+const finishedListeners = new Set<FinishedListener>();
+
+/** Called after every sync of a home, with its result (also failed ones). */
+export function onSyncFinished(listener: FinishedListener) {
+  finishedListeners.add(listener);
+  return () => {
+    finishedListeners.delete(listener);
+  };
+}
+
+/** When the server last answered a sync (any home). */
+let lastAnsweredAt = 0;
+
+/** Milliseconds since the server last answered a sync; Infinity before the first. */
+export function msSinceLastSync() {
+  return lastAnsweredAt === 0 ? Infinity : Date.now() - lastAnsweredAt;
+}
 
 /**
  * Set when this phone's copy may differ from the server in a way no change
@@ -58,27 +75,24 @@ queryClient.getMutationCache().subscribe((event) => {
 /**
  * Brings this phone's copy of a home up to date: asks the server what changed
  * since the version last seen and writes it into the saved copy, in the same
- * shapes the screens already read. Calls made while one is on its way share
- * it, and one more runs after it (a change may have been made meanwhile).
+ * shapes the screens already read. Calls made before the request leaves share
+ * it; calls made after it left get one more round after it (something may have
+ * changed meanwhile). See shared-run.ts.
  */
-export function syncHome(homeId: string): Promise<SyncResult> {
-  const running = inflight.get(homeId);
-  if (running) {
-    again.add(homeId);
-    return running;
+const sharedSync = createSharedRuns<SyncResult>(async (homeId, depart) => {
+  const result = await syncOnce(homeId, depart);
+  for (const listener of finishedListeners) {
+    try {
+      listener(homeId, result);
+    } catch {
+      // A listener's own trouble is not the sync's.
+    }
   }
-  const run = (async () => {
-    let result: SyncResult;
-    do {
-      again.delete(homeId);
-      result = await syncOnce(homeId);
-    } while (again.has(homeId));
-    return result;
-  })().finally(() => {
-    if (inflight.get(homeId) === run) inflight.delete(homeId);
-  });
-  inflight.set(homeId, run);
-  return run;
+  return result;
+});
+
+export function syncHome(homeId: string): Promise<SyncResult> {
+  return sharedSync(homeId);
 }
 
 function timezone() {
@@ -89,7 +103,7 @@ function timezone() {
   }
 }
 
-async function syncOnce(homeId: string): Promise<SyncResult> {
+async function syncOnce(homeId: string, depart: () => void): Promise<SyncResult> {
   const hasCopy = readCache<Purchase[]>(qk.items(homeId)) !== undefined;
   // A change made on this phone is still waiting: the server does not have it
   // yet, and its answer would take it off the screen. The outbox syncs after.
@@ -114,6 +128,7 @@ async function syncOnce(homeId: string): Promise<SyncResult> {
     let answer: ChangesAnswer;
     try {
       const zone = timezone();
+      depart();
       answer = await api.get<ChangesAnswer>(
         `/homes/${homeId}/changes${since === null ? "" : `?since=${since}`}`,
         true,
@@ -125,6 +140,7 @@ async function syncOnce(homeId: string): Promise<SyncResult> {
       }
       return { changed: false, offline: isOfflineError(error), error: isOfflineError(error) ? null : formatAppError(error) };
     }
+    lastAnsweredAt = Date.now();
     // Signed out, or someone else signed in, while this was on its way.
     if (cacheOwner() !== owner) return QUIET;
     if (hasPending() && readCache(qk.items(homeId)) !== undefined) {

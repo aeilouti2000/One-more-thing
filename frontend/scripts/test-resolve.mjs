@@ -12,6 +12,7 @@ const stubs = {
   "react-native": "scripts/test-stubs/react-native.mjs",
   "expo-sqlite/localStorage/install": "scripts/test-stubs/local-storage.mjs",
   "expo-sqlite": "scripts/test-stubs/expo-sqlite.mjs",
+  "expo-constants": "scripts/test-stubs/expo-constants.mjs",
 };
 
 registerHooks({

@@ -124,6 +124,7 @@ export class MaintenanceService {
 
     for (const month of months) {
       const deleted = await this.dataSource.transaction(async (manager) => {
+        await allowLongStatements(manager);
         await manager.query(`set local omt.skip_sync = 'on'`);
         await this.saveTotals(manager, home.id, month);
         let total = 0;
@@ -197,6 +198,7 @@ export class MaintenanceService {
    */
   async attachLoosePurchases() {
     return this.dataSource.transaction(async (manager) => {
+      await allowLongStatements(manager);
       const [{ count }] = await manager.query(
         `select count(*)::int as count from items where status = 'bought' and receipt_id is null and bought_at is not null`,
       );
@@ -248,28 +250,65 @@ export class MaintenanceService {
     }
   }
 
-  /** Once per run: old deletion markers, emptied storage, expired sign-in tokens, codes and finished questions. */
+  /**
+   * Once per run: old deletion markers, emptied storage, expired sign-in tokens,
+   * codes and finished questions. Each step stands alone: one that fails is
+   * logged and the others still run (they are all retried the next day).
+   */
   private async housekeeping() {
-    await this.dataSource.transaction(async (manager) => {
-      // Phones that synced before the oldest marker kept are sent a full copy (sync_floor).
-      await manager.query(
-        `with removed as (
-           delete from home_deletions where deleted_at < now() - make_interval(days => $1)
-           returning home_id, version
-         ),
-         floors as (select home_id, max(version) as version from removed group by home_id)
-         update homes h set sync_floor = greatest(h.sync_floor, f.version)
-           from floors f where h.id = f.home_id`,
-        [MARKER_DAYS],
-      );
-    });
-    await this.attachLoosePurchases();
-    await this.emptyStorageTrash();
-    await this.dataSource.query(`delete from refresh_tokens where expires_at < now() - interval '1 day'`);
-    await this.dataSource.query(`delete from email_codes where expires_at < now() - interval '1 day'`);
-    await this.dataSource.transaction(async (manager) => {
-      await manager.query(`set local omt.skip_sync = 'on'`);
-      await manager.query(`delete from shop_asks where expires_at < now() - interval '1 day'`);
-    });
+    const steps: [string, () => Promise<unknown>][] = [
+      [
+        "deletion markers",
+        () =>
+          this.dataSource.transaction(async (manager) => {
+            await allowLongStatements(manager);
+            // Phones that synced before the oldest marker kept are sent a full copy (sync_floor).
+            await manager.query(
+              `with removed as (
+                 delete from home_deletions where deleted_at < now() - make_interval(days => $1)
+                 returning home_id, version
+               ),
+               floors as (select home_id, max(version) as version from removed group by home_id)
+               update homes h set sync_floor = greatest(h.sync_floor, f.version)
+                 from floors f where h.id = f.home_id`,
+              [MARKER_DAYS],
+            );
+          }),
+      ],
+      ["purchases without a trip", () => this.attachLoosePurchases()],
+      ["storage trash", () => this.emptyStorageTrash()],
+      [
+        "expired sign-in tokens",
+        () => this.dataSource.query(`delete from refresh_tokens where expires_at < now() - interval '1 day'`),
+      ],
+      [
+        "expired codes",
+        () => this.dataSource.query(`delete from email_codes where expires_at < now() - interval '1 day'`),
+      ],
+      [
+        "finished questions",
+        () =>
+          this.dataSource.transaction(async (manager) => {
+            await manager.query(`set local omt.skip_sync = 'on'`);
+            await manager.query(`delete from shop_asks where expires_at < now() - interval '1 day'`);
+          }),
+      ],
+    ];
+    for (const [name, step] of steps) {
+      try {
+        await step();
+      } catch (error) {
+        this.logger.warn(`Clean-up step "${name}" failed: ${error instanceof Error ? error.message : "unknown"}`);
+      }
+    }
   }
+}
+
+/**
+ * Requests are cut off after a few seconds (statement_timeout in app.module.ts),
+ * so a stuck query frees its connection. The daily clean-up works on many rows
+ * at once and gets more time, for its own transaction only.
+ */
+async function allowLongStatements(manager: EntityManager) {
+  await manager.query(`set local statement_timeout = '120s'`);
 }

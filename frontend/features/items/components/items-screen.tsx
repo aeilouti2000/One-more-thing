@@ -5,6 +5,7 @@ import { router, useFocusEffect, useIsFocused } from "expo-router";
 import {
   memo,
   useCallback,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -104,7 +105,8 @@ import {
   withAlpha,
 } from "@/constants/theme";
 import { useHousehold } from "@/features/homes/hooks/use-household";
-import { onFocusList, onListChanged } from "@/features/items/utils/list-sync";
+import { onFocusList } from "@/features/items/utils/list-sync";
+import { qk, queryClient } from "@/features/offline/query-client";
 import { CategoryFilter } from "@/features/items/components/category-filter";
 import { usePurchases } from "@/features/items/hooks/use-purchases";
 import { ItemSuggestions } from "@/features/items/components/item-suggestions";
@@ -183,8 +185,12 @@ export default function ItemsScreen() {
   const [laterOpen, setLaterOpen] = useState(false);
   const [isSavingSet, setIsSavingSet] = useState(false);
   const [bringingBackId, setBringingBackId] = useState<string | null>(null);
+  // The latest list for handlers that run later (quantity jobs). Updated after
+  // each render, not during it, so the React Compiler can compile this screen.
   const itemsRef = useRef(needed);
-  itemsRef.current = needed;
+  useLayoutEffect(() => {
+    itemsRef.current = needed;
+  });
   const pendingQuantity = useRef(new Map<string, number>());
   const quantityJobs = useRef(new Map<string, Promise<void>>());
   const [isDragging, setIsDragging] = useState(false);
@@ -283,21 +289,25 @@ export default function ItemsScreen() {
   // Typing in the add bar also searches: the list narrows to matching items
   // (in any category) and past purchases are offered below the bar.
   const typed = quickName.trim();
+  // What the list shows follows the typing at a lower priority: a key press
+  // draws the letter first, then the narrowed list (at once on an idle
+  // phone; a moment later on a busy one, instead of holding up the keys).
+  const searched = useDeferredValue(typed);
   const shownItems = useMemo(
-    () => (typed ? listItems.filter((item) => matchRank(item.name, typed) > 0) : visibleItems),
-    [listItems, typed, visibleItems],
+    () => (searched ? listItems.filter((item) => matchRank(item.name, searched) > 0) : visibleItems),
+    [listItems, searched, visibleItems],
   );
   // What is typed names something parked on this list: adding it brings it back.
   const typedParked = useMemo(() => {
-    if (!typed) return null;
-    const key = normalizeName(typed);
+    if (!searched) return null;
+    const key = normalizeName(searched);
     return laterItems.find((item) => normalizeName(item.name) === key) ?? null;
-  }, [laterItems, typed]);
+  }, [laterItems, searched]);
   // Everything ever bought is remembered in the home's products (synced), not only this window.
   const products = useProducts(household?.id);
   const suggestions = useMemo(
-    () => suggestItems([...productLines(products), ...purchases], typed, { exclude: listItems.map((item) => item.name) }),
-    [listItems, products, purchases, typed],
+    () => suggestItems([...productLines(products), ...purchases], searched, { exclude: listItems.map((item) => item.name) }),
+    [listItems, products, purchases, searched],
   );
   // Glass theme with liquid glass: buttons are clear lenses (see GlassLens).
   const lens = useGlassThemeLiquid();
@@ -325,6 +335,19 @@ export default function ItemsScreen() {
   const selectedCategory = sharedValue(selectedItems, (item) => item.category);
   const selectedUnit = sharedValue(selectedItems, (item) => item.unit ?? "");
 
+  /** Shows a home's lists, keeping the open one if it still exists. */
+  function showLists(homeId: string, next: HomeList[]) {
+    setLists(next);
+    setSelectedListId((current) => {
+      const chosen =
+        current && next.some((list) => list.id === current)
+          ? current
+          : resolvePreferredListId(next, homeId);
+      if (chosen) writeStoredListId(homeId, chosen);
+      return chosen;
+    });
+  }
+
   function rememberList(homeId: string, listId: string) {
     writeStoredListId(homeId, listId);
     if (listId === selectedListId) return;
@@ -338,48 +361,31 @@ export default function ItemsScreen() {
     if (result.error) {
       const cached = readCachedLists<HomeList>(homeId);
       if (cached) {
-        setLists(cached);
-        setSelectedListId((current) => {
-          const next =
-            current && cached.some((list) => list.id === current)
-              ? current
-              : resolvePreferredListId(cached, homeId);
-          if (next) writeStoredListId(homeId, next);
-          return next;
-        });
+        showLists(homeId, cached);
         return cached;
       }
       setActionError(result.error);
       return null;
     }
-    setLists(result.lists);
-    setSelectedListId((current) => {
-      const next =
-        current && result.lists.some((list) => list.id === current)
-          ? current
-          : resolvePreferredListId(result.lists, homeId);
-      if (next) writeStoredListId(homeId, next);
-      return next;
-    });
+    showLists(homeId, result.lists);
     return result.lists;
   }
 
   const loadListsRef = useRef(loadLists);
+  const showListsRef = useRef(showLists);
   useLayoutEffect(() => {
     loadListsRef.current = loadLists;
+    showListsRef.current = showLists;
   });
 
   async function onRefresh() {
     setIsRefreshing(true);
-    try {
-      await Promise.all([
-        refresh(),
-        refreshHome(),
-        household ? loadLists(household.id) : Promise.resolve(),
-      ]);
-    } finally {
-      setIsRefreshing(false);
-    }
+    // `.finally()` rather than try/finally, which the React Compiler can't compile.
+    await Promise.all([
+      refresh(),
+      refreshHome(),
+      household ? loadLists(household.id) : Promise.resolve(),
+    ]).finally(() => setIsRefreshing(false));
   }
 
   function toggleSelection(id: string) {
@@ -511,19 +517,6 @@ export default function ItemsScreen() {
     setFloatMessage(pinnedNotice(t, intervalDays));
   }
 
-  async function markBoughtIds(ids: string[]) {
-    if (ids.length === 0) return;
-    if (
-      household?.costsEnabled &&
-      household.askCostOnBulkBuy !== false &&
-      ids.length > 0
-    ) {
-      setBulkCostIds(ids);
-      return;
-    }
-    await completeBulkBought(ids.map((id) => ({ id, cost: null })));
-  }
-
   async function completeBulkBought(
     entries: { id: string; cost: number | null }[],
   ) {
@@ -540,6 +533,19 @@ export default function ItemsScreen() {
     setBulkCostIds(null);
     setSelectedIds(new Set());
     setIsConfirmingDelete(false);
+  }
+
+  async function markBoughtIds(ids: string[]) {
+    if (ids.length === 0) return;
+    if (
+      household?.costsEnabled &&
+      household.askCostOnBulkBuy !== false &&
+      ids.length > 0
+    ) {
+      setBulkCostIds(ids);
+      return;
+    }
+    await completeBulkBought(ids.map((id) => ({ id, cost: null })));
   }
 
   function askLater(ids: string[]) {
@@ -865,11 +871,24 @@ export default function ItemsScreen() {
     [homeId, lists],
   );
 
-  // Lists change on other phones too (a new one, a rename, a delete): reload
-  // them whenever the items are reloaded (back in the app, a notification).
+  // Lists change on other phones too (a new one, a rename, a delete). Every
+  // sync answer that changed something carries the home's lists, so show them
+  // once an answer has been applied, with no request of its own. An answer
+  // always ends by saving its sync state (features/sync/engine.ts); changes
+  // made on this phone don't, so they keep updating this screen themselves.
   useEffect(() => {
     if (!homeId) return;
-    return onListChanged(() => void loadListsRef.current(homeId));
+    const [stateName, stateHome] = qk.syncState(homeId);
+    let shown = readCachedLists<HomeList>(homeId);
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== "updated") return;
+      const key = event.query.queryKey;
+      if (key[0] !== stateName || key[1] !== stateHome) return;
+      const cached = readCachedLists<HomeList>(homeId);
+      if (!cached || cached === shown) return;
+      shown = cached;
+      showListsRef.current(homeId, cached);
+    });
   }, [homeId]);
 
   useLayoutEffect(() => {
@@ -911,17 +930,21 @@ export default function ItemsScreen() {
     toggleSelection,
     changeQuantity,
   });
-  rowHandlers.current = {
-    askDelete,
-    markBoughtIds,
-    pinIds,
-    markUrgentIds,
-    askMove,
-    askLater,
-    startSelection,
-    toggleSelection,
-    changeQuantity,
-  };
+  // After each render, not during it (see itemsRef): rows only call these
+  // from gestures, which come after the commit.
+  useLayoutEffect(() => {
+    rowHandlers.current = {
+      askDelete,
+      markBoughtIds,
+      pinIds,
+      markUrgentIds,
+      askMove,
+      askLater,
+      startSelection,
+      toggleSelection,
+      changeQuantity,
+    };
+  });
 
   const revealRow = useCallback((id: string, open: boolean) => {
     setOpenSwipeId((current) => (open ? id : current === id ? null : current));
@@ -1007,6 +1030,13 @@ export default function ItemsScreen() {
     return () => clearTimeout(timer);
   }, [arrival]);
 
+  /** The name was on the Later shelf: it came back instead of being added twice. */
+  function noteBroughtBack() {
+    void Haptics.selectionAsync();
+    setFloatTone("success");
+    setFloatMessage(t("laterBroughtBack"));
+  }
+
   async function addSuggestion(suggestion: ItemSuggestion) {
     if (isQuickAdding || !selectedListId) return;
     setIsQuickAdding(true);
@@ -1023,13 +1053,6 @@ export default function ItemsScreen() {
     setIsQuickAdding(false);
     if (result.error) setActionError(result.error);
     else if (result.restored) noteBroughtBack();
-  }
-
-  /** The name was on the Later shelf: it came back instead of being added twice. */
-  function noteBroughtBack() {
-    void Haptics.selectionAsync();
-    setFloatTone("success");
-    setFloatMessage(t("laterBroughtBack"));
   }
 
   async function quickAdd() {
@@ -1110,7 +1133,10 @@ export default function ItemsScreen() {
       });
     } else {
       setLists((current) => {
-        const next = [...current, result.list!];
+        // A sync answer may have brought the new list in already.
+        const next = current.some((list) => list.id === result.list!.id)
+          ? current.map((list) => (list.id === result.list!.id ? result.list! : list))
+          : [...current, result.list!];
         writeCachedLists(household.id, next);
         return next;
       });
@@ -1446,11 +1472,11 @@ export default function ItemsScreen() {
         {showListSkeleton ? (
           <ListSkeleton />
         ) : shownItems.length === 0 ? (
-          typed ? (
+          searched ? (
             <AppText className="px-3 py-4 text-center text-sm text-cove-muted">
               {typedParked
                 ? t("laterParkedHint", { name: typedParked.name })
-                : t("searchNotOnList", { name: typed })}
+                : t("searchNotOnList", { name: searched })}
             </AppText>
           ) : (
           <Animated.View entering={motionOff ? undefined : FadeIn.duration(240)}>
@@ -1464,8 +1490,9 @@ export default function ItemsScreen() {
           <Animated.View entering={motionOff ? undefined : FadeIn.duration(280)}>
           <ReorderableList
             items={shownItems}
-            // A filtered list would save a partial order.
-            enabled={!isSelecting && !typed}
+            // A filtered list would save a partial order (the shown list can
+            // still be the filtered one for a moment after the text clears).
+            enabled={!isSelecting && !typed && !searched}
             onDragChange={setIsDragging}
             onItemLongPress={longPressRow}
             onReorder={(ids) => void reorderNeeded(ids)}
@@ -1518,7 +1545,7 @@ export default function ItemsScreen() {
           />
           </Animated.View>
         )}
-        {showListSkeleton || isSelecting || typed ? null : (
+        {showListSkeleton || isSelecting || searched ? null : (
           <LaterShelf
             items={laterItems}
             open={laterOpen}
@@ -2209,6 +2236,9 @@ function shoppingRowPropsEqual(prev: ShoppingRowProps, next: ShoppingRowProps) {
   return (
     prev.purchase === next.purchase &&
     prev.index === next.index &&
+    // The handle element is new on every render, but only whether there is one
+    // changes what the row shows. Search turns dragging off: rows must drop it.
+    (prev.handle == null) === (next.handle == null) &&
     prev.swipeEnabled === next.swipeEnabled &&
     prev.revealed === next.revealed &&
     prev.leftAction === next.leftAction &&

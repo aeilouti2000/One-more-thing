@@ -86,16 +86,16 @@ export default function SignupScreen() {
       if (result.error) {
         setPostAuthRoute(null);
         setError(result.error);
-        return;
+      } else {
+        router.replace("/verify-email");
       }
-
-      router.replace("/verify-email");
     } catch (submitError) {
       setPostAuthRoute(null);
       setError(formatAppError(submitError));
-    } finally {
-      setIsSubmitting(false);
     }
+    // No `finally` (the React Compiler can't compile it): every path above
+    // reaches this line.
+    setIsSubmitting(false);
   }
 
   return (

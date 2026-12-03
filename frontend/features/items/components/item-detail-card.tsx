@@ -1,6 +1,6 @@
 import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { InlinePane } from "@/components/ui/InlinePane";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, ScrollView, View } from "react-native";
 import { ItemSheetForm, ItemSheetToggle } from "@/features/items/components/item-sheet-form";
@@ -314,12 +314,14 @@ export function ItemDetailCard({
       setDeleteError(null);
     }
   }
-  useEffect(() => {
-    if (!paneItemId || !purchase) return;
+  // Only when the open item changes; an effect event reads that render's item.
+  const loadPanePin = useEffectEvent(() => {
     // Async lookup: state is only set after the request resolves.
-     
-    void loadPin(purchase);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the open item changes
+    if (purchase) void loadPin(purchase);
+  });
+  useEffect(() => {
+    if (!paneItemId) return;
+    loadPanePin();
   }, [paneItemId]);
 
   const detailBody =

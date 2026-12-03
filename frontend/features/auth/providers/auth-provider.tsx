@@ -80,6 +80,64 @@ async function withGoogle(
   return attempt(scope, () => run(token.idToken));
 }
 
+// The try/catch work lives out here, not in AuthProvider: the React Compiler
+// can't compile a component holding try/finally or conditions inside a try.
+
+/** The saved session's user, or null when there is none or it can't be read. */
+async function restoredUser(): Promise<AuthUser | null> {
+  try {
+    return await restoreSession();
+  } catch (error) {
+    logError("get_session", error);
+    return null;
+  }
+}
+
+async function changePasswordWith(
+  currentPassword: string | undefined,
+  newPassword: string,
+): Promise<GoogleResult> {
+  if (currentPassword === newPassword) {
+    return { error: translate("errorNewPasswordDifferent") };
+  }
+
+  try {
+    // A first password has no old one to check: Google confirms instead.
+    let googleIdToken: string | undefined;
+    if (currentPassword === undefined) {
+      const token = await getGoogleIdToken();
+      if (token.type !== "success") return googleError(token);
+      googleIdToken = token.idToken;
+    }
+    // A changed password ends every session, and the server removes their
+    // notification devices. A first password keeps this session.
+    const signedOut = await changeAccountPassword(currentPassword, newPassword, googleIdToken);
+    if (signedOut) takePushToken();
+    return { error: null };
+  } catch (error) {
+    logError("change_password", error);
+    return { error: formatAppError(error) };
+  }
+}
+
+async function deleteWithPassword(password: string): Promise<AuthResult> {
+  try {
+    // The server deletes the account's devices with it.
+    await removeAccount({ password });
+    takePushToken();
+    return { error: null };
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      error.code === "CURRENT_PASSWORD_WRONG"
+    ) {
+      return { error: translate("errorDeletePasswordWrong") };
+    }
+    logError("delete_account", error);
+    return { error: formatAppError(error) };
+  }
+}
+
 type AuthContextValue = {
   user: AuthUser | null;
   isLoading: boolean;
@@ -132,19 +190,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (isMounted) setUser(next);
     });
 
-    void (async () => {
-      try {
-        const restored = await restoreSession();
-        if (isMounted) setUser(restored);
-      } catch (error) {
-        logError("get_session", error);
-        if (isMounted) setUser(null);
-      } finally {
-        if (!isMounted) return;
-        // The launch intro (components/ui/LaunchIntro) hides the native splash.
-        setIsLoading(false);
-      }
-    })();
+    void restoredUser().then((restored) => {
+      if (!isMounted) return;
+      setUser(restored);
+      // The launch intro (components/ui/LaunchIntro) hides the native splash.
+      setIsLoading(false);
+    });
 
     return () => {
       isMounted = false;
@@ -152,15 +203,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    try {
-      await login(email.trim(), password);
-      return { error: null };
-    } catch (error) {
-      logError("sign_in", error);
-      return { error: formatAppError(error) };
-    }
-  }, []);
+  const signIn = useCallback(
+    (email: string, password: string) =>
+      attempt("sign_in", () => login(email.trim(), password)),
+    [],
+  );
 
   const signUp = useCallback(
     (name: string, username: string, password: string, email: string) =>
@@ -220,62 +267,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const updateProfile = useCallback(
-    async (input: { name?: string; email?: string }) => {
-      try {
-        await updateAccountProfile(input);
-        return { error: null };
-      } catch (error) {
-        logError("update_profile", error);
-        return { error: formatAppError(error) };
-      }
-    },
+    (input: { name?: string; email?: string }) =>
+      attempt("update_profile", () => updateAccountProfile(input)),
     [],
   );
 
   const changePassword = useCallback(
-    async (currentPassword: string | undefined, newPassword: string) => {
-      if (currentPassword === newPassword) {
-        return { error: translate("errorNewPasswordDifferent") };
-      }
-
-      try {
-        // A first password has no old one to check: Google confirms instead.
-        let googleIdToken: string | undefined;
-        if (currentPassword === undefined) {
-          const token = await getGoogleIdToken();
-          if (token.type !== "success") return googleError(token);
-          googleIdToken = token.idToken;
-        }
-        // A changed password ends every session, and the server removes their
-        // notification devices. A first password keeps this session.
-        const signedOut = await changeAccountPassword(currentPassword, newPassword, googleIdToken);
-        if (signedOut) takePushToken();
-        return { error: null };
-      } catch (error) {
-        logError("change_password", error);
-        return { error: formatAppError(error) };
-      }
-    },
+    (currentPassword: string | undefined, newPassword: string) =>
+      changePasswordWith(currentPassword, newPassword),
     [],
   );
 
-  const deleteAccount = useCallback(async (password: string) => {
-    try {
-      // The server deletes the account's devices with it.
-      await removeAccount({ password });
-      takePushToken();
-      return { error: null };
-    } catch (error) {
-      if (
-        error instanceof ApiError &&
-        error.code === "CURRENT_PASSWORD_WRONG"
-      ) {
-        return { error: translate("errorDeletePasswordWrong") };
-      }
-      logError("delete_account", error);
-      return { error: formatAppError(error) };
-    }
-  }, []);
+  const deleteAccount = useCallback(
+    (password: string) => deleteWithPassword(password),
+    [],
+  );
 
   const deleteAccountWithGoogle = useCallback(async () => {
     const token = await getGoogleIdToken();
@@ -286,19 +292,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const signOut = useCallback(async () => {
-    try {
-      // Signs out on this phone at once; the server is told in the same request
-      // to stop this phone's notifications.
-      await endSession(takePushToken());
-      // A "verify your email next" left over from signing up belongs to that account.
-      setPostAuthRoute(null);
-      return { error: null };
-    } catch (error) {
-      logError("sign_out", error);
-      return { error: formatAppError(error) };
-    }
-  }, []);
+  const signOut = useCallback(
+    () =>
+      attempt("sign_out", async () => {
+        // Signs out on this phone at once; the server is told in the same
+        // request to stop this phone's notifications.
+        await endSession(takePushToken());
+        // A "verify your email next" left over from signing up belongs to that account.
+        setPostAuthRoute(null);
+      }),
+    [],
+  );
 
   const value = useMemo(
     () => ({

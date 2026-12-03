@@ -22,12 +22,15 @@ import {
   type PushStatus,
 } from "@/features/notifications/api/push";
 import { useAuth } from "@/features/auth/providers/auth-provider";
+import { msSinceLastSync } from "@/features/sync/engine";
 import { useI18n } from "@/providers/LanguageProvider";
 
 type Opened = { id: string; homeId: string | null; listId: string | null };
 
 /** Tapped notifications already handled (the cold-start one can also arrive via the listener). */
 const handled = new Set<string>();
+/** A sync younger than this is fresh enough when the app comes back. */
+const FOREGROUND_SYNC_GAP_MS = 10_000;
 
 function readOpened(response: {
   notification: { request: { identifier: string; content: { data?: unknown } } };
@@ -93,7 +96,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
       void clearPresentedNotifications();
-      emitListChanged();
+      // Back in the app: reload the lists, unless a sync answered moments ago
+      // (a permission dialog or the photo picker sends the app away briefly).
+      if (msSinceLastSync() >= FOREGROUND_SYNC_GAP_MS) emitListChanged();
       if (status.current !== "on") void sync();
     });
     return () => subscription.remove();

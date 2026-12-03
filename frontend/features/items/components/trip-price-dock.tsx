@@ -70,13 +70,15 @@ function useCountTo(value: number) {
     const startedAt = Date.now();
     // Animations off: no counting, the first frame already shows the new amount.
     const instant = isMotionOff();
-    let frame = requestAnimationFrame(function step() {
+    let frame = 0;
+    const step = () => {
       const progress = instant ? 1 : Math.min(1, (Date.now() - startedAt) / COUNT_MS);
       const next = progress < 1 ? start + (value - start) * (1 - (1 - progress) ** 3) : value;
       current.current = next;
       setShown(next);
       if (progress < 1) frame = requestAnimationFrame(step);
-    });
+    };
+    frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [value]);
   return shown;

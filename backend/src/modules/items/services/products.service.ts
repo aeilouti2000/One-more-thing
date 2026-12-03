@@ -4,7 +4,7 @@ import type { Item } from "../entities/item.entity";
 import { nameKey } from "../utils/name-key";
 
 /** The name key computed in SQL, for matching purchases to a product (see utils/name-key.ts). */
-const SQL_NAME_KEY = `regexp_replace(regexp_replace(lower(btrim(i.name)), '[\\u064B-\\u0652\\u0640]', '', 'g'), '\\s+', ' ', 'g')`;
+export const SQL_NAME_KEY = `regexp_replace(regexp_replace(lower(btrim(i.name)), '[\\u064B-\\u0652\\u0640]', '', 'g'), '\\s+', ' ', 'g')`;
 
 /**
  * Keeps home_products in step with purchases: one row per home and item name,

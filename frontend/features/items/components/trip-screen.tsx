@@ -97,7 +97,12 @@ import {
   writeStoredTrip,
   type StoredTrip,
 } from "@/features/items/utils/trip-session";
-import { canUndoBought, formatNeededShare, shareNeededText } from "@/features/items/utils/share-list";
+import {
+  canUndoBought,
+  formatNeededShare,
+  shareNeededText,
+  UNDO_BOUGHT_MS,
+} from "@/features/items/utils/share-list";
 import { pickReceiptPhoto, interpretReceiptPhoto, type ReceiptScan } from "@/features/items/utils/scan-receipt";
 import { translate } from "@/constants/i18n";
 import { useI18n } from "@/providers/LanguageProvider";
@@ -405,13 +410,26 @@ function TripBody() {
 
   useEffect(() => {
     if (!undoId) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
     const hide = setTimeout(() => setUndoId(null), UNDO_TOAST_MS);
-    return () => {
-      clearInterval(timer);
-      clearTimeout(hide);
-    };
+    return () => clearTimeout(hide);
   }, [undoId]);
+
+  // `now` only decides whether the toast's item can still be undone. Rather
+  // than ticking every second (a render of the whole trip each time), check
+  // again once, at the moment the undo window closes, if that is while the
+  // toast shows. No later than the old tick.
+  const undoBoughtAt = undoId ? bought.find((item) => item.id === undoId)?.boughtAt : undefined;
+  useEffect(() => {
+    if (!undoId || !undoBoughtAt) return;
+    const at = new Date(undoBoughtAt).getTime();
+    if (!Number.isFinite(at)) return;
+    const end = at + UNDO_BOUGHT_MS;
+    const wait = end - Date.now();
+    if (wait > UNDO_TOAST_MS) return;
+    // Never earlier than the end, even if the timer fires a little early.
+    const recheck = setTimeout(() => setNow(Math.max(Date.now(), end)), Math.max(0, wait) + 1);
+    return () => clearTimeout(recheck);
+  }, [undoId, undoBoughtAt]);
 
   const multiMemberHome = (household?.members.length ?? 0) > 1;
   const shopTogether = multiMemberHome && household?.tripShopTogether === true;
@@ -858,12 +876,8 @@ function TripBody() {
     const forget = () => setSessionBoughtIds((current) => current.filter((entry) => entry !== id));
     setSessionBoughtIds((current) => (current.includes(id) ? current : [...current, id]));
     noteInflight(1);
-    let result: Awaited<ReturnType<typeof markBought>>;
-    try {
-      result = await markBought(id, cost);
-    } finally {
-      noteInflight(-1);
-    }
+    // `.finally()` rather than try/finally, which the React Compiler can't compile.
+    const result = await markBought(id, cost).finally(() => noteInflight(-1));
     if (result.error) {
       forget();
       setActionError(result.error);
@@ -958,12 +972,8 @@ function TripBody() {
     launchFlight("price", `${entry.name} · ${formatMoney(cost, currency)}`, from, "estimate");
     const startedAt = Date.now();
     noteInflight(1);
-    let result: Awaited<ReturnType<typeof updateCosts>>;
-    try {
-      result = await updateCosts([{ id, cost }]);
-    } finally {
-      noteInflight(-1);
-    }
+    // `.finally()` rather than try/finally, which the React Compiler can't compile.
+    const result = await updateCosts([{ id, cost }]).finally(() => noteInflight(-1));
     if (result.error) {
       setPending((current) =>
         current.map((row) => (row.id === id ? { ...row, saving: false } : row)),
@@ -1274,6 +1284,14 @@ function TripBody() {
     exitTrip();
   }
 
+  function closeTripCosts() {
+    setTripCostOpen(false);
+    setFrozenTripCostItems(null);
+    setFrozenTotalIds(null);
+    setReceiptScan(null);
+    exitTrip();
+  }
+
   async function saveTripTotalAndExit(total: number | null) {
     const itemIds = frozenTotalIds ?? sessionBoughtIds;
     if (total === null || itemIds.length === 0) {
@@ -1289,14 +1307,6 @@ function TripBody() {
       return;
     }
     closeTripCosts();
-  }
-
-  function closeTripCosts() {
-    setTripCostOpen(false);
-    setFrozenTripCostItems(null);
-    setFrozenTotalIds(null);
-    setReceiptScan(null);
-    exitTrip();
   }
 
   function chooseReceiptPhoto() {
