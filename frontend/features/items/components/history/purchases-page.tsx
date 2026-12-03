@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import type { ReactElement, ReactNode, RefObject } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View, type GestureResponderEvent } from "react-native";
 import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { AppTextField } from "@/components/ui/AppTextField";
@@ -273,7 +273,8 @@ export function FilterChip({
   icon?: ReactNode;
   selected: boolean;
   trailing?: keyof typeof Ionicons.glyphMap;
-  onPress: () => void;
+  /** Gets the press event, so a menu can be placed where the finger is. */
+  onPress: (event: GestureResponderEvent) => void;
   chipRef?: RefObject<ViewHandle | null>;
 }) {
   const { colors } = useTheme();
@@ -282,9 +283,9 @@ export function FilterChip({
   return (
     <View ref={chipRef} collapsable={false}>
       <Pressable
-        onPress={() => {
+        onPress={(event) => {
           void Haptics.selectionAsync();
-          onPress();
+          onPress(event);
         }}
         accessibilityRole="button"
         accessibilityState={{ selected }}

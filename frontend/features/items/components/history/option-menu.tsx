@@ -7,8 +7,9 @@ import { floatedCardStyle, iconSize } from "@/constants/theme";
 import { listLabel } from "@/features/items/api/lists";
 import { useMotionOff } from "@/providers/MotionProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import type { Anchor } from "@/features/items/components/history/menu-anchor";
 
-export type Anchor = { x: number; y: number; width: number; height: number };
+export type { Anchor };
 
 export function OptionMenu({
   visible,

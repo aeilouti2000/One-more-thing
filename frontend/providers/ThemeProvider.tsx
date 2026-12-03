@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { View, useColorScheme as useSystemColorScheme } from "react-native";
+import { Platform, View, useColorScheme as useSystemColorScheme } from "react-native";
 import * as SystemUI from "expo-system-ui";
 import { vars, useColorScheme } from "nativewind";
 import { useReducedMotion } from "react-native-reanimated";
@@ -38,6 +38,7 @@ import {
   writeStoredThemePreference,
   type ThemePreference,
 } from "@/lib/theme-storage";
+import { isGlassThemeOffered, themeInUse } from "@/lib/glass-theme";
 import { isMotionOff } from "@/lib/motion";
 import {
   coverWithSnapshot,
@@ -45,6 +46,10 @@ import {
   setAppNightMode,
   themeFadeAvailable,
 } from "@/modules/app-night-mode/src";
+import { liquidGlassAvailable } from "@/modules/liquid-glass/src";
+
+/** Android 15+ only (see glass-theme). The phone's version and memory class do not change while the app runs. */
+const GLASS_THEME_OFFERED = isGlassThemeOffered(Platform.OS, Platform.Version, liquidGlassAvailable);
 
 /** Glass pages hand their backdrop to the glass views a moment after they draw. */
 const GLASS_SETTLE_MS = 60;
@@ -57,6 +62,8 @@ type ThemeContextValue = {
    * see-through, and pages draw a GlassBackdrop behind their content.
    */
   glass: boolean;
+  /** The Glass theme can be picked on this phone (Android 15+, iPhone, web). */
+  glassOffered: boolean;
   preference: ThemePreference;
   setPreference: (preference: ThemePreference) => void;
   accent: string;
@@ -77,7 +84,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [savedPreference, setPreferenceState] = useState<ThemePreference>(
     readStoredThemePreference,
   );
-  const preference = savedPreference;
+  // A phone below Android 15 that had picked Glass shows Dark (see glass-theme).
+  const preference = themeInUse(savedPreference, GLASS_THEME_OFFERED);
   const system = useSystemColorScheme();
   const glass = preference === "glass";
   const scheme: ThemeScheme =
@@ -233,6 +241,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => ({
       scheme,
       glass,
+      glassOffered: GLASS_THEME_OFFERED,
       preference,
       setPreference,
       accent,
