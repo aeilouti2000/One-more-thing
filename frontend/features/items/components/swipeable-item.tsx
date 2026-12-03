@@ -24,6 +24,12 @@ import { useTheme } from "@/providers/ThemeProvider";
 
 /** How far the card must be pulled, as a share of its width, for the action to run. */
 const COMMIT_RATIO = 0.4;
+/**
+ * With a long swipe there are two stages: the action from a quarter of the
+ * width, the list on that side from half. Without one, the action keeps 0.4.
+ */
+const SHORT_RATIO = 0.25;
+const LIST_RATIO = 0.5;
 const RETURN_MS = 220;
 const FLY_MS = 200;
 /** A flown-off card comes back if its row is still there (the action was cancelled). */
@@ -37,6 +43,16 @@ type SwipeableItemProps = {
   rightAction: SwipeAction;
   onReveal?: (open: boolean) => void;
   onAction: (action: SwipeAction) => void;
+  /**
+   * Long swipe: the name of the list a far pull opens, by physical side
+   * (`leftList` for a swipe to the left). Null when there is none that way.
+   */
+  leftList?: string | null;
+  rightList?: string | null;
+  /** "next" for a swipe to the left, "previous" to the right (the pager's terms). */
+  onOpenList?: (direction: "next" | "previous") => void;
+  /** The list name while the card is pulled far enough to open it, else null. */
+  onListPeek?: (name: string | null) => void;
   children: ReactNode;
 };
 
@@ -45,6 +61,10 @@ export function SwipeableItem({
   leftAction,
   rightAction,
   onAction,
+  leftList = null,
+  rightList = null,
+  onOpenList,
+  onListPeek,
   children,
 }: SwipeableItemProps) {
   const { t } = useI18n();
@@ -54,10 +74,22 @@ export function SwipeableItem({
   // 0 → 1 once the pull is far enough to run the action.
   const armed = useSharedValue(0);
   const isArmed = useSharedValue(false);
+  // 0 → 1 once the pull is far enough to open the list on that side.
+  const far = useSharedValue(0);
+  const isFar = useSharedValue(false);
+  const hasLeftList = useSharedValue(false);
+  const hasRightList = useSharedValue(false);
+  const longSwipe = Boolean(leftList || rightList);
+  const armRatio = useSharedValue(COMMIT_RATIO);
+  useEffect(() => {
+    hasLeftList.set(Boolean(leftList));
+    hasRightList.set(Boolean(rightList));
+    armRatio.set(longSwipe ? SHORT_RATIO : COMMIT_RATIO);
+  }, [armRatio, hasLeftList, hasRightList, leftList, longSwipe, rightList]);
   const flyBack = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const callbacks = useRef({ onAction, leftAction, rightAction });
+  const callbacks = useRef({ onAction, leftAction, rightAction, leftList, rightList, onOpenList, onListPeek });
   useLayoutEffect(() => {
-    callbacks.current = { onAction, leftAction, rightAction };
+    callbacks.current = { onAction, leftAction, rightAction, leftList, rightList, onOpenList, onListPeek };
   });
   useEffect(
     () => () => {
@@ -68,6 +100,15 @@ export function SwipeableItem({
 
   function tick() {
     void Haptics.selectionAsync();
+  }
+
+  function peek(direction: number) {
+    const { leftList: toLeft, rightList: toRight, onListPeek: report } = callbacks.current;
+    report?.(direction < 0 ? toLeft : direction > 0 ? toRight : null);
+  }
+
+  function openList(direction: number) {
+    callbacks.current.onOpenList?.(direction < 0 ? "next" : "previous");
   }
 
   function commit(direction: number, flown: boolean) {
@@ -94,19 +135,45 @@ export function SwipeableItem({
       const width = Math.max(widthSV.value, 1);
       const next = Math.max(-width, Math.min(width, event.translationX));
       travel.set(next);
-      const far = Math.abs(next) >= width * COMMIT_RATIO;
-      if (far !== isArmed.value) {
-        isArmed.set(far);
-        armed.set(withTiming(far ? 1 : 0, { duration: 120 }));
-        if (far) runOnJS(tick)();
+      const pulled = Math.abs(next);
+      const arm = pulled >= width * armRatio.value;
+      if (arm !== isArmed.value) {
+        isArmed.set(arm);
+        armed.set(withTiming(arm ? 1 : 0, { duration: 120 }));
+        if (arm) runOnJS(tick)();
+      }
+      const listThatWay = next < 0 ? hasLeftList.value : hasRightList.value;
+      const opens = listThatWay && pulled >= width * LIST_RATIO;
+      if (opens !== isFar.value) {
+        isFar.set(opens);
+        far.set(withTiming(opens ? 1 : 0, { duration: 120 }));
+        // The same small tick as the first stage.
+        if (opens) runOnJS(tick)();
+        runOnJS(peek)(opens ? (next < 0 ? -1 : 1) : 0);
       }
     },
     onDeactivate: (event) => {
       const width = Math.max(widthSV.value, 1);
-      const far = !event.canceled && isArmed.value;
       const direction = travel.value < 0 ? -1 : 1;
+      const opens = !event.canceled && isFar.value;
+      if (isFar.value) runOnJS(peek)(0);
+      isFar.set(false);
+      if (opens) {
+        // The card comes back and the page slides to that list.
+        isArmed.set(false);
+        runOnJS(openList)(direction);
+        travel.set(
+          withTiming(0, { duration: RETURN_MS, easing: Easing.out(Easing.cubic) }, () => {
+            armed.set(0);
+            far.set(0);
+          }),
+        );
+        return;
+      }
+      far.set(withTiming(0, { duration: 120 }));
+      const runs = !event.canceled && isArmed.value;
       isArmed.set(false);
-      if (!far) {
+      if (!runs) {
         armed.set(withTiming(0, { duration: 120 }));
         travel.set(withTiming(0, { duration: RETURN_MS, easing: Easing.out(Easing.cubic) }));
         return;
@@ -144,18 +211,22 @@ export function SwipeableItem({
         <ActionLane
           action={rightAction}
           label={actionLabel(rightAction, t)}
+          listLabel={rightList}
           side="left"
           travel={travel}
           width={widthSV}
           armed={armed}
+          far={far}
         />
         <ActionLane
           action={leftAction}
           label={actionLabel(leftAction, t)}
+          listLabel={leftList}
           side="right"
           travel={travel}
           width={widthSV}
           armed={armed}
+          far={far}
         />
         <Animated.View style={cardStyle}>{children}</Animated.View>
       </Animated.View>
@@ -186,6 +257,9 @@ function actionLabel(
 type LaneProps = {
   action: SwipeAction;
   label: string;
+  /** The list a far pull to this lane's side opens, if any. */
+  listLabel: string | null;
+  far: SharedValue<number>;
   side: "left" | "right";
   travel: SharedValue<number>;
   width: SharedValue<number>;
@@ -203,7 +277,9 @@ function ActionLane(props: LaneProps) {
 }
 
 /** The lane lies under the whole card, which hides all but the strip it has left. */
-function SolidLane({ action, label, side, travel, width, armed }: LaneProps) {
+function SolidLane({ action, label, listLabel, side, travel, width, armed, far }: LaneProps) {
+  const { colors } = useTheme();
+  const accent = colors.accent;
   const solid = SWIPE_ACTION_TONE[action].solid;
   const soft = withAlpha(solid, 0.22);
   const sign = side === "left" ? 1 : -1;
@@ -212,7 +288,11 @@ function SolidLane({ action, label, side, travel, width, armed }: LaneProps) {
     const pulled = (sign * travel.value) / Math.max(width.value, 1);
     return {
       opacity: interpolate(pulled, [0, 0.06], [0, 1], Extrapolation.CLAMP),
-      backgroundColor: interpolateColor(armed.value, [0, 1], [soft, solid]),
+      backgroundColor: interpolateColor(
+        far.value,
+        [0, 1],
+        [interpolateColor(armed.value, [0, 1], [soft, solid]), accent],
+      ),
     };
   });
 
@@ -225,7 +305,17 @@ function SolidLane({ action, label, side, travel, width, armed }: LaneProps) {
         laneStyle,
       ]}
     >
-      <LaneContent action={action} label={label} sign={sign} travel={travel} width={width} armed={armed} />
+      <LaneContent
+        action={action}
+        label={label}
+        listLabel={listLabel}
+        side={side}
+        sign={sign}
+        travel={travel}
+        width={width}
+        armed={armed}
+        far={far}
+      />
     </Animated.View>
   );
 }
@@ -241,8 +331,10 @@ function SolidLane({ action, label, side, travel, width, armed }: LaneProps) {
  * of that border reaches over the card. Everything moves by transform, so the
  * lane keeps to the same frame as the card.
  */
-function GlassLane({ action, label, side, travel, width, armed }: LaneProps) {
+function GlassLane({ action, label, listLabel, side, travel, width, armed, far }: LaneProps) {
   const { width: windowWidth } = useWindowDimensions();
+  const { colors } = useTheme();
+  const accent = colors.accent;
   const solid = SWIPE_ACTION_TONE[action].solid;
   const soft = withAlpha(solid, 0.22);
   const sign = side === "left" ? 1 : -1;
@@ -255,7 +347,11 @@ function GlassLane({ action, label, side, travel, width, armed }: LaneProps) {
   });
   const stripStyle = useAnimatedStyle(() => ({ transform: [{ translateX: travel.value }] }));
   const paintStyle = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(armed.value, [0, 1], [soft, solid]),
+    borderColor: interpolateColor(
+      far.value,
+      [0, 1],
+      [interpolateColor(armed.value, [0, 1], [soft, solid]), accent],
+    ),
   }));
   // The icon and label stay at the row's edge and are cut off at the card's:
   // a window that ends at the card, holding content moved back by as much.
@@ -302,7 +398,17 @@ function GlassLane({ action, label, side, travel, width, armed }: LaneProps) {
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, { overflow: "hidden" }, windowStyle]}>
         <Animated.View style={[StyleSheet.absoluteFill, laneContentStyle(side), contentStyle]}>
-          <LaneContent action={action} label={label} sign={sign} travel={travel} width={width} armed={armed} />
+          <LaneContent
+            action={action}
+            label={label}
+            listLabel={listLabel}
+            side={side}
+            sign={sign}
+            travel={travel}
+            width={width}
+            armed={armed}
+            far={far}
+          />
         </Animated.View>
       </Animated.View>
     </Animated.View>
@@ -323,18 +429,25 @@ function laneContentStyle(side: "left" | "right") {
 function LaneContent({
   action,
   label,
+  listLabel,
+  side,
   sign,
   travel,
   width,
   armed,
+  far,
 }: {
   action: SwipeAction;
   label: string;
+  listLabel: string | null;
+  side: "left" | "right";
   sign: number;
   travel: SharedValue<number>;
   width: SharedValue<number>;
   armed: SharedValue<number>;
+  far: SharedValue<number>;
 }) {
+  const { colors } = useTheme();
   const solid = SWIPE_ACTION_TONE[action].solid;
   const iconStyle = useAnimatedStyle(() => {
     const pulled = (sign * travel.value) / Math.max(width.value, 1);
@@ -343,8 +456,10 @@ function LaneContent({
   });
   const restStyle = useAnimatedStyle(() => ({ opacity: 1 - armed.value }));
   const armedStyle = useAnimatedStyle(() => ({ opacity: armed.value }));
+  const actionStyle = useAnimatedStyle(() => ({ opacity: 1 - far.value }));
+  const listStyle = useAnimatedStyle(() => ({ opacity: far.value }));
 
-  return (
+  const actionContent = (
     <>
       <Animated.View style={iconStyle}>
         <Animated.View style={restStyle}>
@@ -358,6 +473,46 @@ function LaneContent({
         <AppText className="text-sm font-semibold" style={{ color: "#FFFFFF" }}>
           {label}
         </AppText>
+      </Animated.View>
+    </>
+  );
+
+  if (!listLabel) return actionContent;
+
+  // Swiping right (lane on the left) goes back a list, left goes forward.
+  const arrow = (
+    <Ionicons
+      name={side === "left" ? "chevron-back" : "chevron-forward"}
+      size={20}
+      color={colors.onAccent}
+    />
+  );
+  const listIcon = <Ionicons name="list" size={20} color={colors.onAccent} />;
+  const name = (
+    <AppText
+      numberOfLines={1}
+      className="shrink text-sm font-semibold"
+      style={{ color: colors.onAccent, maxWidth: "60%" }}
+    >
+      {listLabel}
+    </AppText>
+  );
+  return (
+    <>
+      <Animated.View style={[laneContentStyle(side), { paddingHorizontal: 0 }, actionStyle]}>
+        {actionContent}
+      </Animated.View>
+      <Animated.View
+        style={[
+          laneContentStyle(side),
+          { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, gap: 6 },
+          listStyle,
+        ]}
+      >
+        {/* Row-reverse on the right: reads "icon name ›" there, "‹ icon name" on the left. */}
+        {arrow}
+        {side === "left" ? listIcon : name}
+        {side === "left" ? name : listIcon}
       </Animated.View>
     </>
   );

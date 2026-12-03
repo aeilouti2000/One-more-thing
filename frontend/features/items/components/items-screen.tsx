@@ -58,7 +58,9 @@ import { useWideLayout } from "@/hooks/use-wide-layout";
 import { firstName } from "@/features/items/api/shop-locks";
 import { useShopLock } from "@/features/items/hooks/use-shop-lock";
 import {
+  readLongSwipeOpensList,
   readSwipeActions,
+  subscribeLongSwipeOpensList,
   subscribeSwipeActions,
   type SwipeAction,
   type SwipeActionPrefs,
@@ -128,6 +130,7 @@ import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
 import { isMotionOff } from "@/lib/motion";
+import { setListPeek, useListPeek } from "@/features/items/utils/list-peek";
 import type { ViewHandle } from "@/lib/native-refs";
 
 export default function ItemsScreen() {
@@ -187,6 +190,8 @@ export default function ItemsScreen() {
   const [isDragging, setIsDragging] = useState(false);
   const [swipeActions, setSwipeActions] =
     useState<SwipeActionPrefs>(readSwipeActions);
+  const [longSwipeOn, setLongSwipeOn] = useState(readLongSwipeOpensList);
+  const slideListRef = useRef<((direction: "next" | "previous") => boolean) | null>(null);
   const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
   const [confirmDeleteIds, setConfirmDeleteIds] = useState<string[] | null>(
     null,
@@ -425,6 +430,7 @@ export default function ItemsScreen() {
   }
 
   useEffect(() => subscribeSwipeActions(setSwipeActions), []);
+  useEffect(() => subscribeLongSwipeOpensList(setLongSwipeOn), []);
 
   const lockSwipes = isSelecting || isDragging;
   const [swipesWereLocked, setSwipesWereLocked] = useState(lockSwipes);
@@ -975,6 +981,25 @@ export default function ItemsScreen() {
     [household, isRTL, listIndex, lists],
   );
 
+  // Long swipe on a card: the list each way, by the pager's direction.
+  const longSwipeList = (direction: "next" | "previous") => {
+    if (!longSwipeOn || !canSwipeLists(direction)) return null;
+    const forward = direction === "next" ? !isRTL : isRTL;
+    const target = lists[listIndex + (forward ? 1 : -1)];
+    return target ? listLabel(target.name, t("defaultList")) : null;
+  };
+  const leftListName = longSwipeList("next");
+  const rightListName = longSwipeList("previous");
+
+  const openListFromCard = useCallback(
+    (direction: "next" | "previous") => {
+      // The same slide as swiping the page; switch plainly if it can't play.
+      if (slideListRef.current?.(direction)) return;
+      if (canSwipeLists(direction)) swipeLists(direction);
+    },
+    [canSwipeLists, swipeLists],
+  );
+
   useEffect(() => {
     if (!arrival) return;
     // Long enough for the staggered rows to mount; later rows (new items) don't animate.
@@ -1232,14 +1257,10 @@ export default function ItemsScreen() {
                     accessibilityLabel={t("chooseList")}
                     className="flex-row items-center gap-0.5 active:opacity-80"
                   >
-                    <AppText
-                      numberOfLines={1}
-                      className="shrink text-base font-semibold"
-                      style={{ color: headerFg }}
-                    >
-                      {listLabel(currentList.name, t("defaultList"))}
-                    </AppText>
-                    <Ionicons name="chevron-down" size={16} color={headerFg} />
+                    <ListNameLabel
+                      name={listLabel(currentList.name, t("defaultList"))}
+                      color={headerFg}
+                    />
                   </Pressable>
                 </View>
               ) : awaitingItems ? (
@@ -1341,6 +1362,7 @@ export default function ItemsScreen() {
       onRefresh={() => void onRefresh()}
       onSwipe={swipeLists}
       canSwipe={canSwipeLists}
+      slideRef={slideListRef}
       floating={
         floatMessage ? (
           <FloatMessage message={floatMessage} tone={floatTone} />
@@ -1483,6 +1505,9 @@ export default function ItemsScreen() {
                 quantityBusy={false}
                 onReveal={revealRow}
                 onAction={actOnRow}
+                leftList={leftListName}
+                rightList={rightListName}
+                onOpenList={openListFromCard}
                 onPress={pressRow}
                 onLongPress={longPressRow}
                 onChangeQuantity={changeRowQuantity}
@@ -2064,6 +2089,53 @@ function ListSkeleton() {
   );
 }
 
+/**
+ * The list name in the header. While a card is pulled far enough to open the
+ * list next door, it shows that list's name on the accent colour instead.
+ */
+function ListNameLabel({ name, color }: { name: string; color: string }) {
+  const { colors } = useTheme();
+  const peek = useListPeek();
+  const fg = peek ? colors.onAccent : color;
+  return (
+    <View
+      className="shrink flex-row items-center gap-0.5"
+      style={{
+        // Same box either way, so the header doesn't shift when it turns.
+        // The pill grows to the left only: the right side is the screen edge.
+        paddingLeft: 10,
+        paddingRight: 6,
+        marginLeft: -10,
+        paddingVertical: 3,
+        marginVertical: -3,
+      }}
+    >
+      {/*
+        The pill is its own view that is always there and only shown: a
+        background colour that starts transparent and is set later came out
+        with square corners on Android.
+      */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          left: 0,
+          right: 0,
+          borderRadius: 14,
+          backgroundColor: colors.accent,
+          opacity: peek ? 1 : 0,
+        }}
+      />
+      <AppText numberOfLines={1} className="shrink text-base font-semibold" style={{ color: fg }}>
+        {peek ?? name}
+      </AppText>
+      <Ionicons name="chevron-down" size={16} color={fg} />
+    </View>
+  );
+}
+
 type ShoppingRowProps = {
   purchase: Purchase;
   index: number;
@@ -2077,6 +2149,9 @@ type ShoppingRowProps = {
   quantityBusy: boolean;
   onReveal: (id: string, open: boolean) => void;
   onAction: (id: string, action: SwipeAction) => void;
+  leftList: string | null;
+  rightList: string | null;
+  onOpenList: (direction: "next" | "previous") => void;
   onPress: (id: string, selecting: boolean) => void;
   onLongPress: (id: string) => void;
   onChangeQuantity: (id: string, quantity: number) => void;
@@ -2094,6 +2169,9 @@ const ShoppingRow = memo(function ShoppingRow({
   quantityBusy,
   onReveal,
   onAction,
+  leftList,
+  rightList,
+  onOpenList,
   onPress,
   onLongPress,
   onChangeQuantity,
@@ -2106,6 +2184,10 @@ const ShoppingRow = memo(function ShoppingRow({
       rightAction={rightAction}
       onReveal={(open) => onReveal(purchase.id, open)}
       onAction={(action) => onAction(purchase.id, action)}
+      leftList={leftList}
+      rightList={rightList}
+      onOpenList={onOpenList}
+      onListPeek={setListPeek}
     >
       <PurchaseRow
         purchase={purchase}
@@ -2136,6 +2218,9 @@ function shoppingRowPropsEqual(prev: ShoppingRowProps, next: ShoppingRowProps) {
     prev.quantityBusy === next.quantityBusy &&
     prev.onReveal === next.onReveal &&
     prev.onAction === next.onAction &&
+    prev.leftList === next.leftList &&
+    prev.rightList === next.rightList &&
+    prev.onOpenList === next.onOpenList &&
     prev.onPress === next.onPress &&
     prev.onLongPress === next.onLongPress &&
     prev.onChangeQuantity === next.onChangeQuantity

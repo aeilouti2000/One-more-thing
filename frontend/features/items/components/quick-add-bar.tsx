@@ -27,6 +27,7 @@ import { useFontScale } from "@/providers/FontScaleProvider";
 import { useI18n } from "@/providers/LanguageProvider";
 import { withAlpha } from "@/constants/theme";
 import { KEEP_MOTION } from "@/lib/motion";
+import { useAnySheetOpen } from "@/lib/sheet-presence";
 import { useTheme } from "@/providers/ThemeProvider";
 import type { TextInputHandle } from "@/lib/native-refs";
 
@@ -56,8 +57,12 @@ export function QuickAddBar({
   footer,
   focusSignal = 0,
 }: QuickAddBarProps) {
-  const { colors, scheme } = useTheme();
+  const { colors, scheme, glass } = useTheme();
   const lens = useGlassThemeLiquid();
+  // Glass theme: while a sheet is open the hint and its caret hold still. The
+  // sheet's glass shows this page, and each step of the hint would make all of
+  // that glass draw again (about 20 times a second).
+  const holdHint = useAnySheetOpen() && glass;
   const { t, isRTL } = useI18n();
   const { scale } = useFontScale();
   const inputRef = useRef<TextInputHandle>(null);
@@ -84,7 +89,7 @@ export function QuickAddBar({
   const shakeX = useSharedValue(0);
 
   useEffect(() => {
-    if (!showHint) {
+    if (!showHint || holdHint) {
       cancelAnimation(caret);
       caret.set(1);
       return;
@@ -101,7 +106,7 @@ export function QuickAddBar({
       KEEP_MOTION,
     ));
     return () => cancelAnimation(caret);
-  }, [showHint, caret]);
+  }, [showHint, holdHint, caret]);
 
   const caretStyle = useAnimatedStyle(() => ({
     opacity: caret.value,
@@ -174,6 +179,7 @@ export function QuickAddBar({
                 <TypewriterText
                   phrases={phrases}
                   active={showHint}
+                  held={holdHint}
                   color={colors.muted}
                   fontSize={scaleFontSize(15, scale)}
                   isRTL={isRTL}
@@ -271,12 +277,15 @@ export function QuickAddBar({
 function TypewriterText({
   phrases,
   active,
+  held = false,
   color,
   fontSize,
   isRTL,
 }: {
   phrases: string[];
   active: boolean;
+  /** Stops on the current letter and carries on from there when false again. */
+  held?: boolean;
   color: string;
   fontSize: number;
   isRTL: boolean;
@@ -284,10 +293,21 @@ function TypewriterText({
   const [display, setDisplay] = useState(phrases[0] ?? "");
   const phrasesKey = phrases.join("\0");
   const phrasesRef = useRef(phrases);
+  const heldRef = useRef(held);
+  /** The next step, kept while held. */
+  const resumeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     phrasesRef.current = phrases;
   });
+
+  useEffect(() => {
+    heldRef.current = held;
+    if (held) return;
+    const resume = resumeRef.current;
+    resumeRef.current = null;
+    resume?.();
+  }, [held]);
 
   useEffect(() => {
     if (!active) return;
@@ -305,7 +325,12 @@ function TypewriterText({
 
     const schedule = (ms: number, next: () => void) => {
       timer = setTimeout(() => {
-        if (!cancelled) next();
+        if (cancelled) return;
+        if (heldRef.current) {
+          resumeRef.current = next;
+          return;
+        }
+        next();
       }, ms);
     };
 

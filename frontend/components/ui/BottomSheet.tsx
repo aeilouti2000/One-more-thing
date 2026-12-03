@@ -38,6 +38,7 @@ import { translate } from "@/constants/i18n";
 import { withAlpha } from "@/constants/theme";
 import { useWideLayout } from "@/hooks/use-wide-layout";
 import { isMotionOff, KEEP_MOTION, motionOffOnUI } from "@/lib/motion";
+import { markSheetOpen } from "@/lib/sheet-presence";
 import { useTheme } from "@/providers/ThemeProvider";
 
 const OPEN_MS = 300;
@@ -130,6 +131,9 @@ export function BottomSheet({
   const unmountIfClosed = useCallback(() => {
     if (!visibleRef.current) setMounted(false);
   }, []);
+
+  // Lets the page behind hold its endless animations still (see sheet-presence).
+  useEffect(() => (mounted ? markSheetOpen() : undefined), [mounted]);
 
   useEffect(() => {
     if (!mounted) return;

@@ -1,5 +1,7 @@
 package expo.modules.liquidglass
 
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.BlendMode
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
@@ -8,6 +10,7 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.RenderNode
 import android.graphics.RuntimeShader
@@ -17,6 +20,8 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.View
 import android.view.ViewTreeObserver
+import android.widget.HorizontalScrollView
+import android.widget.ScrollView
 import androidx.annotation.RequiresApi
 import kotlin.math.PI
 import kotlin.math.abs
@@ -40,6 +45,14 @@ import kotlin.math.sqrt
  * The page behind comes from a [LiquidGlassTargetView]'s display list, drawn
  * again here and moved so it lines up with the real page. Nothing is copied to
  * a bitmap, so it is live and sharp, and the work stays on the GPU.
+ *
+ * A surface in another window than its page (a sheet or a menu over the page)
+ * with a frosted blur draws from a [SharedBackdrop] instead: one blurred copy
+ * of the page for the whole window, which it only bends. On Android 14 and
+ * newer that copy is a finished picture, and the surface draws it through its
+ * lens in one step, with no picture of its own to make and filter on each
+ * frame it moves. A surface off the screen, or scrolled out of sight, draws no
+ * page at all.
  *
  * A surface with no page to show (no target given, or it sits inside its
  * target) draws the rest: shadows, tint and rim over whatever is under it.
@@ -195,6 +208,21 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
   private val lastMatrixValues = FloatArray(9)
 
   private var target: LiquidGlassTargetView? = null
+  /** The blurred copy of the page this surface draws from, if it shares one (see [sharedCopy]). */
+  private var shared: SharedBackdrop? = null
+
+  // Drawing from the shared copy's finished picture (see [recordFromSnapshot]).
+  private var snapshotMode = false
+  private var lastSnapshot: Bitmap? = null
+  private var snapshotShader: BitmapShader? = null
+  /** The lens to draw the picture through, and its values; picked in [rebuildEffect]. */
+  private var snapshotLens: RuntimeShader? = null
+  private var snapshotLensHeight = 0f
+  private var snapshotLensAmount = 0f
+  private val backdropPaint = Paint().apply { isFilterBitmap = true }
+  private val visibleRect = RectF()
+  private val clipRect = RectF()
+  private val clipMatrix = Matrix()
   /** [target] is the fallback page. */
   private var onFallback = false
   /** Targets this surface turned out to be inside. Not looked up again while it stays attached. */
@@ -216,11 +244,17 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
   private var refraction: RuntimeShader? = null
   private var refractionWithDispersion: RuntimeShader? = null
   private var highlight: RuntimeShader? = null
+  private var softRim: RuntimeShader? = null
+  private var softShadow: RuntimeShader? = null
   private var shadersFailed = false
   private val radii = FloatArray(4)
 
   private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     maskFilter = BlurMaskFilter(SHADOW_RADIUS_DP * density, BlurMaskFilter.Blur.NORMAL)
+  }
+  private val softShadowPaint = Paint()
+  private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    blendMode = BlendMode.PLUS
   }
   private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     style = Paint.Style.STROKE
@@ -257,8 +291,11 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
       listening = false
     }
     stopMorph()
+    releaseShared()
     target = null
     lastContent = null
+    lastSnapshot = null
+    snapshotShader = null
     ready = false
     backdropNode.discardDisplayList()
     innerShadowNode.discardDisplayList()
@@ -356,8 +393,24 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
       val save = canvas.save()
       canvas.clipOutPath(shapePath)
       canvas.translate(0f, SHADOW_OFFSET_Y_DP * density)
-      shadowPaint.color = Color.argb((SHADOW_ALPHA * shadowOpacity * 255).roundToInt(), 0, 0, 0)
-      canvas.drawPath(shapePath, shadowPaint)
+      val alpha = (SHADOW_ALPHA * shadowOpacity * 255).roundToInt()
+      val soft = softShadow
+      if (soft != null) {
+        // The same blur the shadow below gets, worked out per pixel (see
+        // [GlassShaders.SHADOW]) over the area that blur reaches.
+        val sigma = BLUR_SIGMA_SCALE * SHADOW_RADIUS_DP * density + 0.5f
+        soft.setFloatUniform("size", width, height)
+        soft.setFloatUniform("radius", shapeRadius)
+        soft.setFloatUniform("sigma", sigma)
+        softShadowPaint.shader = soft
+        softShadowPaint.alpha = alpha.coerceIn(0, 255)
+        val reach = ceil(3f * sigma)
+        canvas.drawRect(-reach, -reach, width + reach, height + reach, softShadowPaint)
+        softShadowPaint.shader = null
+      } else {
+        shadowPaint.color = Color.argb(alpha, 0, 0, 0)
+        canvas.drawPath(shapePath, shadowPaint)
+      }
       canvas.restoreToCount(save)
     }
 
@@ -379,12 +432,16 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
     }
     canvas.restoreToCount(body)
 
-    // The rim light: a thin stroke along the edge, added to what is under it.
-    // Lit from one side it fades out where the edge turns away from the
+    // The rim light: a thin soft line along the edge, added to what is under
+    // it. Lit from one side it fades out where the edge turns away from the
     // light; even, it is the same brightness all the way round.
     val rim = highlight
+    val soft = softRim
     val highlightOpacity = now(HIGHLIGHT_OPACITY)
-    if (highlightOpacity > MIN_OPACITY && (highlightEven || rim != null)) {
+    if (highlightOpacity > MIN_OPACITY && soft != null) {
+      drawSoftRim(canvas, soft, width, height, highlightOpacity)
+    } else if (highlightOpacity > MIN_OPACITY && (highlightEven || rim != null)) {
+      // Without the shaders: the same line drawn and blurred.
       val save = canvas.save()
       canvas.clipPath(shapePath)
       val strength: Float
@@ -421,6 +478,35 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
     }
   }
 
+  /**
+   * The rim light from [GlassShaders.RIM], which works out per pixel what the
+   * blurred line drawn without the shaders would leave there: a line
+   * [highlightWidthDp] wide on each side of the edge (kept inside by the clip),
+   * softened by the blur Android would give it (0.57735 × radius + 0.5, plus a
+   * little for the line's own smoothed edge).
+   */
+  private fun drawSoftRim(canvas: Canvas, shader: RuntimeShader, width: Float, height: Float, opacity: Float) {
+    val lineWidth = highlightWidthDp * density
+    val halfWidth = ceil(min(lineWidth, min(width, height) / 2f))
+    val blur = BLUR_SIGMA_SCALE * (lineWidth / 2f) + 0.5f
+    setRadii(shapeRadius)
+    shader.setFloatUniform("size", width, height)
+    shader.setFloatUniform("cornerRadii", radii)
+    shader.setFloatUniform("halfWidth", halfWidth)
+    shader.setFloatUniform("sigma", sqrt(blur * blur + 1f / 12f))
+    shader.setFloatUniform("angle", (HIGHLIGHT_ANGLE_DEGREES * PI / 180.0).toFloat())
+    shader.setFloatUniform("directional", if (highlightEven) 0f else 1f)
+    shader.setFloatUniform("falloff", 1f)
+    val strength = if (highlightEven) HIGHLIGHT_EVEN_ALPHA else HIGHLIGHT_ALPHA
+    rimPaint.shader = shader
+    rimPaint.alpha = (strength * opacity * 255).roundToInt().coerceIn(0, 255)
+    val save = canvas.save()
+    canvas.clipPath(shapePath)
+    canvas.drawRect(0f, 0f, width, height, rimPaint)
+    canvas.restoreToCount(save)
+    rimPaint.shader = null
+  }
+
   /** Brings everything up to date. True when there is a page to show behind the glass. */
   private fun update(): Boolean {
     val width = view.width
@@ -439,8 +525,31 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
     val target = resolveTarget()
     val content = target?.contentNode as? RenderNode
     if (target == null || content == null) {
-      setReady(false)
+      releaseShared()
+      hideBackdrop()
       return false
+    }
+
+    // Where each point of this surface is on the page: through the screen and
+    // back, so slides, scales and scrolling parents are all counted.
+    glassToScreen.reset()
+    view.transformMatrixToGlobal(glassToScreen)
+    if (!onScreen(width, height)) {
+      hideBackdrop()
+      return false
+    }
+
+    val copy = sharedCopy(target)
+    if (copy != null && !copy.prepare()) {
+      hideBackdrop()
+      return false
+    }
+    // Until the copy's first finished picture is ready (and on Android 13)
+    // the surface draws the copy's layer through its own lens effect.
+    val snapshot = copy?.snapshot
+    if ((snapshot != null) != snapshotMode) {
+      snapshotMode = snapshot != null
+      effectDirty = true
     }
 
     ensureShaders()
@@ -450,29 +559,113 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
       backdropDirty = true
     }
 
-    // Where each point of this surface is on the page: through the screen and
-    // back, so slides, scales and scrolling parents are all counted.
-    glassToScreen.reset()
-    view.transformMatrixToGlobal(glassToScreen)
-    targetToScreen.reset()
-    target.transformMatrixToGlobal(targetToScreen)
     if (!glassToScreen.invert(screenToGlass)) return ready
-    backdropMatrix.setConcat(screenToGlass, targetToScreen)
+    if (copy != null) {
+      // The copy is laid out like this window, at its smaller size.
+      backdropMatrix.set(screenToGlass)
+      backdropMatrix.preScale(1f / SharedBackdrop.SCALE, 1f / SharedBackdrop.SCALE)
+    } else {
+      targetToScreen.reset()
+      target.transformMatrixToGlobal(targetToScreen)
+      backdropMatrix.setConcat(screenToGlass, targetToScreen)
+    }
     backdropMatrix.getValues(matrixValues)
 
+    val source = copy?.node ?: content
     if (
       backdropDirty ||
         recordingLost(backdropNode) ||
-        content !== lastContent ||
+        source !== lastContent ||
+        snapshot !== lastSnapshot ||
         !matrixValues.contentEquals(lastMatrixValues)
     ) {
-      recordBackdrop(content, width, height)
+      if (snapshot != null) {
+        recordFromSnapshot(snapshot, width, height)
+      } else {
+        recordBackdrop(source, width, height)
+      }
       matrixValues.copyInto(lastMatrixValues)
-      lastContent = content
+      lastContent = source
+      lastSnapshot = snapshot
       backdropDirty = false
     }
     setReady(true)
     return true
+  }
+
+  /**
+   * No page is drawn behind this surface: it is out of sight, or has no page
+   * to show. Its recording is let go too, so the GPU stops updating it; it is
+   * made again when the surface comes back into sight.
+   */
+  private fun hideBackdrop() {
+    if (backdropNode.hasDisplayList()) backdropNode.discardDisplayList()
+    lastContent = null
+    lastSnapshot = null
+    setReady(false)
+  }
+
+  /**
+   * Some of this surface can be seen: it is inside its window and inside every
+   * scrolling list around it. (React Native's own views cut off what sticks
+   * out while they draw, so Android's visibility check does not see that.)
+   * Needs [glassToScreen] up to date.
+   */
+  private fun onScreen(width: Int, height: Int): Boolean {
+    if (!view.isShown) return false
+    visibleRect.set(0f, 0f, width.toFloat(), height.toFloat())
+    glassToScreen.mapRect(visibleRect)
+    val root = view.rootView
+    if (!visibleRect.intersect(0f, 0f, root.width.toFloat(), root.height.toFloat())) return false
+    var parent = view.parent
+    while (parent is View) {
+      if (parent is ScrollView || parent is HorizontalScrollView) {
+        clipMatrix.reset()
+        parent.transformMatrixToGlobal(clipMatrix)
+        clipRect.set(0f, 0f, parent.width.toFloat(), parent.height.toFloat())
+        clipMatrix.mapRect(clipRect)
+        if (!visibleRect.intersect(clipRect)) return false
+      }
+      parent = parent.parent
+    }
+    return true
+  }
+
+  /**
+   * The shared blurred copy of the page to draw from: for a frosted surface in
+   * another window than its page (a sheet or a menu over it). Null where the
+   * surface blurs the page itself: in the page's own window (the nav bar, the
+   * page header), where the page moves under the glass on every scroll and a
+   * copy would have to be made again each frame anyway; with a light blur,
+   * which a half-size copy would soften; and with a blur that changes when
+   * pressed.
+   */
+  private fun sharedCopy(target: LiquidGlassTargetView): SharedBackdrop? {
+    val blur = rest[BLUR]
+    val pressedBlur = pressed[BLUR]
+    val root = view.rootView
+    val wanted =
+      blur >= SHARED_MIN_BLUR_DP * density &&
+        (pressedBlur.isNaN() || pressedBlur == blur) &&
+        target.rootView !== root
+    val current = shared
+    if (current != null) {
+      if (wanted && current.matches(root, target, saturation, blur)) return current
+      releaseShared()
+    }
+    if (!wanted) return null
+    return SharedBackdrop.acquire(root, target, saturation, blur).also {
+      shared = it
+      // The blur now comes with the copy.
+      effectDirty = true
+    }
+  }
+
+  private fun releaseShared() {
+    val current = shared ?: return
+    shared = null
+    SharedBackdrop.release(current)
+    effectDirty = true
   }
 
   /**
@@ -560,10 +753,14 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
   /**
    * Saturation, then blur, then the lens, chained into one GPU effect. With a
    * blur the backdrop is recorded a little larger than the surface, so the
-   * blur has real page beyond the edge to work with.
+   * blur has real page beyond the edge to work with. Drawing from a shared
+   * copy, which is saturated and blurred already, it is the lens alone; from
+   * the copy's finished picture there is no effect at all, as the lens is
+   * drawn with the picture (see [recordFromSnapshot]).
    */
   private fun rebuildEffect(width: Float, height: Float) {
-    val blurRadius = now(BLUR)
+    val ownBlur = shared == null
+    val blurRadius = if (ownBlur) now(BLUR) else 0f
     val refractionHeight = now(REFRACTION_HEIGHT)
     val refractionAmount = now(REFRACTION_AMOUNT)
     val lensShader =
@@ -573,9 +770,18 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
         null
       }
 
+    if (snapshotMode) {
+      snapshotLens = lensShader
+      snapshotLensHeight = refractionHeight
+      snapshotLensAmount = refractionAmount
+      padding = 0
+      backdropNode.setRenderEffect(null)
+      return
+    }
+
     var effect: RenderEffect? = null
     var pad = 0f
-    if (saturation != 1f) {
+    if (ownBlur && saturation != 1f) {
       effect = RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(saturationMatrix(saturation)))
     }
     if (blurRadius > 0.01f) {
@@ -590,20 +796,64 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
     val nextPadding = ceil(pad).toInt()
 
     if (lensShader != null) {
-      setRadii(shapeRadius)
-      lensShader.setFloatUniform("size", width, height)
-      lensShader.setFloatUniform("offset", -nextPadding.toFloat(), -nextPadding.toFloat())
-      lensShader.setFloatUniform("cornerRadii", radii)
-      lensShader.setFloatUniform("refractionHeight", refractionHeight)
-      lensShader.setFloatUniform("refractionAmount", -refractionAmount)
-      lensShader.setFloatUniform("depthEffect", 0f)
-      if (dispersion > 0f) lensShader.setFloatUniform("chromaticAberration", dispersion)
+      setLensValues(lensShader, width, height, -nextPadding.toFloat(), refractionHeight, refractionAmount)
       val lens = RenderEffect.createRuntimeShaderEffect(lensShader, "content")
       effect = if (effect != null) RenderEffect.createChainEffect(lens, effect) else lens
     }
 
     padding = nextPadding
     backdropNode.setRenderEffect(effect)
+  }
+
+  /** All of a lens program's values. The program is shared, so they are set right before each use. */
+  private fun setLensValues(
+    shader: RuntimeShader,
+    width: Float,
+    height: Float,
+    offset: Float,
+    refractionHeight: Float,
+    refractionAmount: Float
+  ) {
+    setRadii(shapeRadius)
+    shader.setFloatUniform("size", width, height)
+    shader.setFloatUniform("offset", offset, offset)
+    shader.setFloatUniform("cornerRadii", radii)
+    shader.setFloatUniform("refractionHeight", refractionHeight)
+    shader.setFloatUniform("refractionAmount", -refractionAmount)
+    shader.setFloatUniform("depthEffect", 0f)
+    if (shader === refractionWithDispersion) shader.setFloatUniform("chromaticAberration", dispersion)
+  }
+
+  /**
+   * The backdrop from the shared copy's finished picture: one rectangle drawn
+   * with the picture, read through the lens. It is not a layer and has no
+   * effect, so moving the surface only redraws that rectangle.
+   */
+  private fun recordFromSnapshot(snapshot: Bitmap, width: Int, height: Int) {
+    var picture = snapshotShader
+    if (picture == null || snapshot !== lastSnapshot) {
+      picture = BitmapShader(snapshot, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+        filterMode = BitmapShader.FILTER_MODE_LINEAR
+      }
+      snapshotShader = picture
+    }
+    picture.setLocalMatrix(backdropMatrix)
+    val lens = snapshotLens
+    if (lens != null) {
+      setLensValues(lens, width.toFloat(), height.toFloat(), 0f, snapshotLensHeight, snapshotLensAmount)
+      lens.setInputShader("content", picture)
+      backdropPaint.shader = lens
+    } else {
+      backdropPaint.shader = picture
+    }
+    backdropNode.setPosition(0, 0, width, height)
+    val canvas = backdropNode.beginRecording()
+    try {
+      canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backdropPaint)
+    } finally {
+      backdropNode.endRecording()
+      backdropPaint.shader = null
+    }
   }
 
   private fun recordBackdrop(content: RenderNode, width: Int, height: Int) {
@@ -652,31 +902,16 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
 
   private fun ensureShaders() {
     if (shadersFailed || refraction != null) return
-    try {
-      refraction = RuntimeShader(GlassShaders.REFRACTION)
-      refractionWithDispersion = RuntimeShader(GlassShaders.REFRACTION_WITH_DISPERSION)
-      highlight = RuntimeShader(GlassShaders.HIGHLIGHT)
-    } catch (error: Throwable) {
+    if (SharedShaders.load()) {
+      refraction = SharedShaders.refraction
+      refractionWithDispersion = SharedShaders.refractionWithDispersion
+      highlight = SharedShaders.highlight
+      softRim = SharedShaders.rim
+      softShadow = SharedShaders.shadow
+    } else {
       // A phone whose GPU compiler refuses a shader keeps the blur and tint.
       shadersFailed = true
-      refraction = null
-      refractionWithDispersion = null
-      highlight = null
-      Log.w(TAG, "Glass shaders are unavailable; drawing without the lens.", error)
     }
-  }
-
-  private fun saturationMatrix(saturation: Float): FloatArray {
-    val inverse = 1f - saturation
-    val r = 0.213f * inverse
-    val g = 0.715f * inverse
-    val b = 0.072f * inverse
-    return floatArrayOf(
-      r + saturation, g, b, 0f, 0f,
-      r, g + saturation, b, 0f, 0f,
-      r, g, b + saturation, 0f, 0f,
-      0f, 0f, 0f, 1f, 0f
-    )
   }
 
   companion object {
@@ -692,7 +927,6 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
     const val INNER_SHADOW_OPACITY = 8
     private const val LOOK_SIZE = 9
 
-    private const val TAG = "LiquidGlass"
     private const val MIN_OPACITY = 0.003f
 
     /** The press spring of the bar this follows: stiffness 1000, no bounce. */
@@ -709,5 +943,79 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
     private const val HIGHLIGHT_ALPHA = 0.5f
     private const val HIGHLIGHT_ANGLE_DEGREES = 45.0
     private const val HIGHLIGHT_EVEN_ALPHA = 0.38f
+    /** How Android turns a blur radius into the blur's spread (see [drawSoftRim]). */
+    private const val BLUR_SIGMA_SCALE = 0.57735f
+
+    /**
+     * The lightest blur, in dp, that a surface in a sheet or a menu takes from
+     * a shared half-size copy (see [SharedBackdrop]). Lighter blurs keep their
+     * own copy at full size, sharp enough for them.
+     */
+    private const val SHARED_MIN_BLUR_DP = 4f
   }
+}
+
+/**
+ * The GPU programs, made once for the whole app. Making one reads and checks
+ * its whole source on the UI thread; a sheet with fifteen glass buttons used
+ * to do that 45 times as it opened. One of each is enough: every surface
+ * sets all of a program's values right before it uses it, and what it then
+ * hands to the GPU keeps its own copy of those values.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private object SharedShaders {
+  private const val TAG = "LiquidGlass"
+  private var tried = false
+  var refraction: RuntimeShader? = null
+    private set
+  var refractionWithDispersion: RuntimeShader? = null
+    private set
+  var highlight: RuntimeShader? = null
+    private set
+  var rim: RuntimeShader? = null
+    private set
+  var shadow: RuntimeShader? = null
+    private set
+
+  /** True when the programs are ready; false on a phone that refuses them. */
+  fun load(): Boolean {
+    if (!tried) {
+      tried = true
+      try {
+        refraction = RuntimeShader(GlassShaders.REFRACTION)
+        refractionWithDispersion = RuntimeShader(GlassShaders.REFRACTION_WITH_DISPERSION)
+        highlight = RuntimeShader(GlassShaders.HIGHLIGHT)
+      } catch (error: Throwable) {
+        refraction = null
+        refractionWithDispersion = null
+        highlight = null
+        Log.w(TAG, "Glass shaders are unavailable; drawing without the lens.", error)
+      }
+      // Separately: without these the rim and shadow use their older drawing,
+      // and the lens stays.
+      try {
+        rim = RuntimeShader(GlassShaders.RIM)
+        shadow = RuntimeShader(GlassShaders.SHADOW)
+      } catch (error: Throwable) {
+        rim = null
+        shadow = null
+        Log.w(TAG, "Rim and shadow shaders are unavailable; using the older drawing.", error)
+      }
+    }
+    return refraction != null
+  }
+}
+
+/** A colour matrix that makes colours stronger (above 1) or paler (below 1). */
+internal fun saturationMatrix(saturation: Float): FloatArray {
+  val inverse = 1f - saturation
+  val r = 0.213f * inverse
+  val g = 0.715f * inverse
+  val b = 0.072f * inverse
+  return floatArrayOf(
+    r + saturation, g, b, 0f, 0f,
+    r, g + saturation, b, 0f, 0f,
+    r, g, b + saturation, 0f, 0f,
+    0f, 0f, 0f, 1f, 0f
+  )
 }
