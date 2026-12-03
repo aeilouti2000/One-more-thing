@@ -113,6 +113,7 @@ import { ItemSuggestions } from "@/features/items/components/item-suggestions";
 import {
   matchRank,
   normalizeName,
+  lastPurchaseOf,
   suggestItems,
   type ItemSuggestion,
 } from "@/features/items/utils/insights";
@@ -1042,13 +1043,18 @@ export default function ItemsScreen() {
     setIsQuickAdding(true);
     setActionError(null);
     setQuickName("");
+    // It comes back as it was last bought: shown at once from what the phone
+    // has, and the server fills in the same (and copies the photo).
+    const last = lastPurchaseOf(purchases, suggestion.name);
     const result = await addItem({
       name: suggestion.name,
-      quantity: 1,
-      unit: suggestion.unit,
-      category: suggestion.category,
+      quantity: last?.quantity ?? 1,
+      unit: last ? last.unit : suggestion.unit,
+      category: last?.category ?? suggestion.category,
+      notes: last?.notes || undefined,
       urgent: false,
       listId: selectedListId ?? undefined,
+      fromLast: true,
     });
     setIsQuickAdding(false);
     if (result.error) setActionError(result.error);

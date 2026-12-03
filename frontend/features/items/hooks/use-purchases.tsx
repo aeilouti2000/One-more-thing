@@ -120,7 +120,10 @@ type UsePurchasesResult = {
     cost?: number | null,
     options?: BuyOptions,
   ) => Promise<{ error: string | null; takenBy?: string | null }>;
-  undoBought: (id: string, options?: { onlyMine?: boolean }) => Promise<{ error: string | null }>;
+  undoBought: (
+    id: string,
+    options?: { onlyMine?: boolean; inTrip?: boolean },
+  ) => Promise<{ error: string | null }>;
   /** "Couldn't find it" in this shop; false puts it back on the list. */
   setNotFound: (id: string, notFound: boolean) => Promise<{ error: string | null }>;
   markManyBought: (
@@ -494,7 +497,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
   );
 
   const undoBought = useCallback(
-    async (id: string, options?: { onlyMine?: boolean }) => {
+    async (id: string, options?: { onlyMine?: boolean; inTrip?: boolean }) => {
       if (!user) return { error: translate("errorNeedLogin") };
       const onInvoice = Boolean(current().find((item) => item.id === id)?.receiptId);
       const result = await undoItemBought(id, options);

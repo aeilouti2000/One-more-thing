@@ -42,6 +42,8 @@ export type NewItemInput = {
   unit?: string;
   urgent?: boolean;
   listId?: string;
+  /** Picked from "Bought before": the server fills in the last purchase's details and photo. */
+  fromLast?: boolean;
 };
 
 export type UpdateItemInput = Pick<
@@ -222,6 +224,7 @@ type AddBody = {
   unit?: string;
   urgent: boolean;
   listId?: string;
+  fromLast?: boolean;
 };
 
 const addChange = defineChange<{ homeId: string; body: AddBody }, ItemResponse>("item.add", (payload) =>
@@ -246,8 +249,13 @@ const boughtChange = defineChange<
   }),
 );
 
-const undoChange = defineChange<{ id: string; onlyMine?: boolean }>("item.undo", (payload) =>
-  api.post(`/items/${payload.id}/needed`, payload.onlyMine ? { onlyMine: true } : undefined),
+const undoChange = defineChange<{ id: string; onlyMine?: boolean; inTrip?: boolean }>(
+  "item.undo",
+  (payload) =>
+    api.post(
+      `/items/${payload.id}/needed`,
+      payload.onlyMine ? { onlyMine: true, ...(payload.inTrip ? { inTrip: true } : {}) } : undefined,
+    ),
 );
 
 const notFoundChange = defineChange<{ id: string; notFound: boolean }, ItemResponse>(
@@ -354,6 +362,7 @@ export async function addItem(
     unit: input.unit?.trim() || undefined,
     urgent: input.urgent === true,
     listId: input.listId,
+    ...(input.fromLast ? { fromLast: true } : {}),
   };
   const optimistic: Purchase = {
     id,
@@ -539,11 +548,21 @@ export async function moveItemToReceipt(itemId: string, receiptId: string) {
   return { error: result.error, queued: result.queued };
 }
 
-/** onlyMine: from a trip, so a partner's purchase is never taken back. */
-export async function undoItemBought(itemId: string, options?: { onlyMine?: boolean }) {
+/**
+ * onlyMine: from a trip, so a partner's purchase is never taken back.
+ * inTrip: from the trip's price list, allowed while the trip is still going.
+ */
+export async function undoItemBought(
+  itemId: string,
+  options?: { onlyMine?: boolean; inTrip?: boolean },
+) {
   const label = labelFor("undo", [itemId]);
   changeHolding([itemId], (items) => withUndone(items, itemId));
-  const result = await perform(undoChange, { id: itemId, onlyMine: options?.onlyMine }, label);
+  const result = await perform(
+    undoChange,
+    { id: itemId, onlyMine: options?.onlyMine, inTrip: options?.inTrip },
+    label,
+  );
   return { error: result.error, queued: result.queued };
 }
 

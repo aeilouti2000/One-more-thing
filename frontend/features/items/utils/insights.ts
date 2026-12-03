@@ -121,6 +121,21 @@ export type ItemSuggestion = {
 };
 
 /**
+ * The newest purchase of this name kept on the phone, for showing a re-added
+ * item as it was at once (the server fills in the same from its own records).
+ */
+export function lastPurchaseOf(purchases: Purchase[], name: string): Purchase | null {
+  const key = normalizeName(name);
+  if (!key) return null;
+  let best: Purchase | null = null;
+  for (const item of purchases) {
+    if (item.status !== "bought" || normalizeName(item.name) !== key) continue;
+    if (!best || boughtMs(item) > boughtMs(best)) best = item;
+  }
+  return best;
+}
+
+/**
  * Things bought before whose name matches what's being typed, newest first.
  * Names already waiting on the list are left out: they show in the list itself.
  */

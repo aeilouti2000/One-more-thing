@@ -123,6 +123,8 @@ export default function HistoryScreen() {
   const [undoId, setUndoId] = useState<string | null>(null);
   const [buyAgainId, setBuyAgainId] = useState<string | null>(null);
   const [openItem, setOpenItem] = useState<Purchase | null>(null);
+  /** The last purchase saved from the item card, until another one is opened. */
+  const [savedEdit, setSavedEdit] = useState<Purchase | null>(null);
   /** The waiting History change this phone just closed the notice of (re-renders at once). */
   const [closedNotice, setClosedNotice] = useState<string | null>(null);
   const [openTripId, setOpenTripId] = useState<string | null>(null);
@@ -409,12 +411,22 @@ export default function HistoryScreen() {
   }
 
   // The item and trip shown: the freshest copy among the loaded pages.
-  const shownItem = openItem
+  const freshItem = openItem
     ? (purchasesList.purchases.find((item) => item.id === openItem.id) ??
       tripDetail.detail?.items.find((item) => item.id === openItem.id) ??
       openItem)
     : null;
+  // Just edited here: shown with its new details at once. History's pages
+  // come from the server and only catch up after their reload (or, offline,
+  // once the change has gone through).
+  const shownItem =
+    freshItem && savedEdit?.id === freshItem.id ? { ...freshItem, ...savedEdit } : freshItem;
   const detail = tripDetail.detail;
+
+  function onPurchaseSaved(purchase: Purchase) {
+    setSavedEdit(purchase);
+    if (homeId) reloadHistory(homeId);
+  }
 
   function startRename(trip: { id: string; name: string | null; listId: string | null }, itemIds: string[]) {
     setTripError(null);
@@ -728,6 +740,7 @@ export default function HistoryScreen() {
           visible={shownItem !== null}
           onClose={() => setOpenItem(null)}
           onDelete={shownItem ? () => deleteItem(shownItem) : undefined}
+          onSaved={onPurchaseSaved}
         />
       )}
 
@@ -881,6 +894,7 @@ export default function HistoryScreen() {
                 visible
                 onClose={() => setOpenItem(null)}
                 onDelete={() => deleteItem(shownItem)}
+                onSaved={onPurchaseSaved}
               />
             </View>
           ) : mode === "invoice" && tripView ? (

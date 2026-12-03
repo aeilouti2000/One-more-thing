@@ -200,6 +200,8 @@ function TripBody() {
   const lastActivityRef = useRef(Date.now());
   const [actionError, setActionError] = useState<string | null>(null);
   const [undoId, setUndoId] = useState<string | null>(null);
+  // Just put back on the list from the price list; its toast can tick it again.
+  const [putBack, setPutBack] = useState<{ id: string; name: string } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [sessionBoughtIds, setSessionBoughtIds] = useState<string[]>(
     () => resumed?.boughtIds ?? [],
@@ -413,6 +415,12 @@ function TripBody() {
     const hide = setTimeout(() => setUndoId(null), UNDO_TOAST_MS);
     return () => clearTimeout(hide);
   }, [undoId]);
+
+  useEffect(() => {
+    if (!putBack) return;
+    const hide = setTimeout(() => setPutBack(null), UNDO_TOAST_MS);
+    return () => clearTimeout(hide);
+  }, [putBack]);
 
   // `now` only decides whether the toast's item can still be undone. Rather
   // than ticking every second (a render of the whole trip each time), check
@@ -988,6 +996,40 @@ function TripBody() {
     );
   }
 
+  /**
+   * Ticked by mistake: back on the list and out of this trip, even after the
+   * two-minute Undo, as long as the trip is still going.
+   */
+  async function putBackOnList(id: string) {
+    if (undoing.current) return;
+    undoing.current = true;
+    lastActivityRef.current = Date.now();
+    setActionError(null);
+    const name =
+      pending.find((entry) => entry.id === id)?.name ??
+      sessionNames.get(id) ??
+      bought.find((item) => item.id === id)?.name ??
+      "";
+    const result = await undoBought(id, { onlyMine: true, inTrip: true });
+    undoing.current = false;
+    if (result.error) {
+      setActionError(result.error);
+      return;
+    }
+    setSessionBoughtIds((current) => current.filter((entry) => entry !== id));
+    setPending((current) => current.filter((entry) => entry.id !== id));
+    if (undoId === id) setUndoId(null);
+    setPutBack({ id, name });
+  }
+
+  /** The put-back toast's Undo: it goes into the cart again, like a fresh tick. */
+  function tickAgain() {
+    const entry = putBack;
+    if (!entry) return;
+    setPutBack(null);
+    void checkOff(entry.id);
+  }
+
   function skipPendingPrice(id: string) {
     lastActivityRef.current = Date.now();
     setPending((current) => current.filter((row) => row.id !== id));
@@ -1407,6 +1449,7 @@ function TripBody() {
               onTogglePending={() => setPendingOpen((open) => !open)}
               onSavePrice={(id, cost, from) => void savePendingPrice(id, cost, from)}
               onSkipPrice={skipPendingPrice}
+              onPutBack={(id) => void putBackOnList(id)}
             />
           ) : null}
           {flights.map((flight) => (
@@ -1416,10 +1459,18 @@ function TripBody() {
       }
       floating={note ? <FloatMessage message={note} tone="success" /> : null}
       fab={
-        recent && !tripCleared ? (
+        putBack && !tripCleared ? (
+          <UndoToast
+            key={`back-${putBack.id}`}
+            message={t("putBackToast", { name: putBack.name })}
+            icon="arrow-undo-circle"
+            onUndo={tickAgain}
+          />
+        ) : recent && !tripCleared ? (
           <UndoToast
             key={recent.id}
-            name={sessionNames.get(recent.id) ?? recent.name}
+            message={t("boughtToast", { name: sessionNames.get(recent.id) ?? recent.name })}
+            icon="checkmark-circle"
             onUndo={() => void undoLast()}
           />
         ) : null
@@ -2140,7 +2191,15 @@ function TripSummaryCard({
 }
 
 /** Floating snackbar: overlays the list instead of pushing it down. */
-function UndoToast({ name, onUndo }: { name: string; onUndo: () => void }) {
+function UndoToast({
+  message,
+  icon,
+  onUndo,
+}: {
+  message: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  onUndo: () => void;
+}) {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -2174,9 +2233,9 @@ function UndoToast({ name, onUndo }: { name: string; onUndo: () => void }) {
           elevation: 8,
         }}
       >
-        <Ionicons name="checkmark-circle" size={20} color={action} />
+        <Ionicons name={icon} size={20} color={action} />
         <AppText numberOfLines={1} className="min-w-0 flex-1 text-sm" style={{ color: text }}>
-          {t("boughtToast", { name })}
+          {message}
         </AppText>
         <Pressable
           onPress={onUndo}
