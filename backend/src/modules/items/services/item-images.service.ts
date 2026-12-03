@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Not, type Repository } from "typeorm";
+import { IsNull, Not, type Repository } from "typeorm";
 import { DomainError } from "../../../common/domain.error";
 import { NotAPhotoError, PhotoQueueFullError, photosBusy, photoVariants } from "../../../common/storage/images";
 import { photoKey } from "../../../common/storage/keys";
@@ -10,6 +10,9 @@ import { HomesService } from "../../homes/services/homes.service";
 import { Item } from "../entities/item.entity";
 import { ItemImage } from "../entities/item-image.entity";
 import { ItemsService } from "./items.service";
+
+/** The item got a photo while one was being copied to it. */
+class PhotoTakenError extends Error {}
 
 export type UploadedPhoto = { buffer: Buffer; mimetype: string; size: number };
 
@@ -85,6 +88,67 @@ export class ItemImagesService {
       });
     } catch (error) {
       if (this.storage) await this.storage.delete(keys).catch(() => undefined);
+      throw error;
+    }
+    return this.items.view(userId, itemId);
+  }
+
+  /**
+   * Gives an item re-added from "Bought before" a copy of its last purchase's
+   * photo (its own files, so deleting either never breaks the other). Null when
+   * there is nothing to copy or the plan has no room.
+   */
+  async copyLastPhoto(userId: string, itemId: string) {
+    const item = await this.items.requireItem(userId, itemId);
+    if (item.imageId) return null;
+    const last = await this.items.lastPurchase(item.homeId, item.name);
+    if (!last?.imageId) return null;
+    const source = await this.images
+      .createQueryBuilder("image")
+      .addSelect("image.data")
+      .where("image.id = :id", { id: last.imageId })
+      .getOne();
+    if (!source) return null;
+    if (source.storage === "object" && !this.storage) return null;
+    if (source.storage === "db" && !source.data) return null;
+    const room = await this.assertRoom(item.homeId, item.id).then(() => true, () => false);
+    if (!room) return null;
+
+    const id = randomUUID();
+    const keys = [photoKey(item.homeId, id, "full"), photoKey(item.homeId, id, "thumb")];
+    try {
+      // Inside the try: a copy that fails half-way removes what it wrote.
+      if (source.storage === "object" && this.storage) {
+        const [full, thumb] = await Promise.all([
+          this.storage.get(photoKey(source.homeId, source.id, "full")),
+          this.storage.get(photoKey(source.homeId, source.id, "thumb")),
+        ]);
+        await this.storage.put(keys[0], full, source.mimeType);
+        await this.storage.put(keys[1], thumb, "image/jpeg");
+      }
+      await this.images.manager.transaction(async (manager) => {
+        await manager.getRepository(ItemImage).insert({
+          id,
+          itemId: item.id,
+          homeId: item.homeId,
+          mimeType: source.mimeType,
+          width: source.width,
+          height: source.height,
+          storage: source.storage,
+          data: source.storage === "db" ? source.data : null,
+          bytes: source.bytes,
+          thumbBytes: source.thumbBytes,
+          thumbhash: source.thumbhash,
+        });
+        // Only while it still has no photo: one added meanwhile wins.
+        const result = await manager
+          .getRepository(Item)
+          .update({ id: item.id, imageId: IsNull() }, { imageId: id });
+        if (!result.affected) throw new PhotoTakenError();
+      });
+    } catch (error) {
+      if (source.storage === "object" && this.storage) await this.storage.delete(keys).catch(() => undefined);
+      if (error instanceof PhotoTakenError) return null;
       throw error;
     }
     return this.items.view(userId, itemId);

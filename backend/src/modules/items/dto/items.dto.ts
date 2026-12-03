@@ -67,6 +67,14 @@ export class CreateItemDto {
   @IsOptional()
   @IsUUID()
   listId?: string;
+
+  /**
+   * Picked from "Bought before": quantity, unit, category, notes and photo come
+   * from the newest purchase of this name (what was sent is the fallback).
+   */
+  @IsOptional()
+  @IsBoolean()
+  fromLast?: boolean;
 }
 
 /** Only the fields sent are changed, so two phones editing different fields both keep theirs. */
@@ -111,6 +119,14 @@ export class UndoBoughtDto {
   @IsOptional()
   @IsBoolean()
   onlyMine?: boolean;
+
+  /**
+   * From a trip's price list: allowed while that trip is still going, not only
+   * in the first two minutes. Needs onlyMine.
+   */
+  @IsOptional()
+  @IsBoolean()
+  inTrip?: boolean;
 }
 
 export class ClaimShopLockDto {

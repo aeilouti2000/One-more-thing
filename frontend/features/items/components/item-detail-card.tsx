@@ -2,7 +2,7 @@ import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
 import { InlinePane } from "@/components/ui/InlinePane";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { ItemSheetForm, ItemSheetToggle } from "@/features/items/components/item-sheet-form";
 import { CostEntrySheet } from "@/features/items/components/cost-entry-sheet";
 import {
@@ -28,7 +28,13 @@ import { withAlpha } from "@/constants/theme";
 import { useCategoryLabel } from "@/features/items/providers/categories-provider";
 import { useHousehold } from "@/features/homes/hooks/use-household";
 import { usePurchaseActions } from "@/features/items/hooks/use-purchases";
-import { formatMoney } from "@/features/items/utils/currency";
+import {
+  currencySymbol,
+  formatMoney,
+  parseCostInput,
+} from "@/features/items/utils/currency";
+import { appFont, singleLineInput } from "@/constants/font";
+import { caretColors, caretGap } from "@/constants/text";
 import { createPin, deletePin, fetchPins } from "@/features/items/api/pins";
 import { localizeMessage } from "@/constants/i18n";
 import { showToast } from "@/lib/toast";
@@ -43,6 +49,8 @@ type ItemDetailCardProps = {
   visible: boolean;
   onClose: () => void;
   onDelete?: () => Promise<{ error: string | null }>;
+  /** A bought item was edited and saved: its new details, for a screen that shows its own copy. */
+  onSaved?: (purchase: Purchase) => void;
   /** Fold detail pane vs phone bottom sheet. */
   presentation?: "sheet" | "pane";
 };
@@ -52,6 +60,7 @@ export function ItemDetailCard({
   visible,
   onClose,
   onDelete,
+  onSaved,
   presentation = "sheet",
 }: ItemDetailCardProps) {
   // Actions only: the card does not redraw when other items change.
@@ -77,24 +86,29 @@ export function ItemDetailCard({
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [costPromptOpen, setCostPromptOpen] = useState(false);
-  const [editCostOpen, setEditCostOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const editable = purchase?.status === "needed";
+  // A bought item opens read-only; "Edit" switches the same sheet to a form.
+  const [historyEditing, setHistoryEditing] = useState(false);
+  const [costText, setCostText] = useState("");
+  const [costInvalid, setCostInvalid] = useState(false);
+  const currency = household?.currency ?? "JOD";
+  // While a form is open (a needed item, or a bought one being edited) a new
+  // or removed photo is a draft: it counts as a change and is only sent on save.
+  const drafting = editable || historyEditing;
   const [viewingPhoto, setViewingPhoto] = useState(false);
-  // On an editable item a new or removed photo is a draft: it counts as a
-  // change (shows "Save changes") and is only sent when the user saves.
   // undefined = untouched, null = remove, object = new photo.
   const [photoDraft, setPhotoDraft] = useState<PickedPhoto | null | undefined>(undefined);
-  const photoChanged = editable && photoDraft !== undefined;
+  const photoChanged = drafting && photoDraft !== undefined;
   const savedPhotoUri = itemPhotoUri(purchase);
   const photoUri = photoChanged ? (photoDraft?.uri ?? null) : savedPhotoUri;
   const photoTarget = purchase && !purchase.id.startsWith("temp-") ? purchase.id : null;
   const chooser = useItemPhotoChooser({
     onPicked: (photo) => {
       if (!photoTarget) return;
-      if (editable) {
+      if (drafting) {
         setPhotoDraft(photo);
         return;
       }
@@ -104,7 +118,7 @@ export function ItemDetailCard({
     },
     onRemove: () => {
       if (!photoTarget) return;
-      if (editable) {
+      if (drafting) {
         // Removing a photo that was never saved just drops the draft.
         setPhotoDraft(savedPhotoUri ? null : undefined);
         return;
@@ -138,6 +152,12 @@ export function ItemDetailCard({
     setQuantityError(undefined);
     setViewingPhoto(false);
     setPhotoDraft(undefined);
+    setHistoryEditing(false);
+    // The exact saved price (as the cost sheet does), not rounded to the
+    // currency: a field that shows less than is saved would change the price
+    // on Save without being touched.
+    setCostText(item.cost !== null && item.cost !== undefined ? String(Math.round(item.cost * 1000) / 1000) : "");
+    setCostInvalid(false);
     chooser.setError(null);
   }
 
@@ -274,26 +294,85 @@ export function ItemDetailCard({
     void completeBought(null);
   }
 
-  async function onSaveEditedCost(cost: number | null) {
+  function startHistoryEdit() {
     if (!purchase) return;
-    setIsSubmitting(true);
+    fill(purchase);
     setError(null);
-    const result = await updateCost(purchase.id, cost);
-    setIsSubmitting(false);
-    if (result.error) {
-      setError(result.error);
+    setHistoryEditing(true);
+  }
+
+  function cancelHistoryEdit() {
+    if (isSubmitting) return;
+    if (purchase) fill(purchase);
+    setError(null);
+  }
+
+  /** Saves a bought item's details; who bought it and when never change. */
+  async function onSaveHistory() {
+    if (!purchase || editable) return;
+    const parsedQuantity = parseQuantity(quantity);
+    if (!name.trim()) {
+      setError(t("errorEnterItemName"));
       return;
     }
-    setEditCostOpen(false);
-    // Sheet: dismiss entirely. Pane: stay on the item after saving cost.
-    if (presentation === "sheet") onClose();
+    if (parsedQuantity === null) {
+      setQuantityError(t("errorQuantityMin"));
+      return;
+    }
+    const costsOn = household?.costsEnabled === true;
+    const cost = costsOn ? parseCostInput(costText) : null;
+    if (cost !== null && Number.isNaN(cost)) {
+      setCostInvalid(true);
+      setError(t("errorInvalidCost"));
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError(null);
+    setQuantityError(undefined);
+    const details = await updateItem(purchase.id, {
+      name,
+      quantity: parsedQuantity,
+      category,
+      notes,
+      unit,
+    });
+    if (details.error) {
+      setIsSubmitting(false);
+      setError(details.error);
+      return;
+    }
+    if (costsOn && cost !== (purchase.cost ?? null)) {
+      const priced = await updateCost(purchase.id, cost);
+      if (priced.error) {
+        setIsSubmitting(false);
+        setError(priced.error);
+        return;
+      }
+    }
+    if (photoChanged && photoTarget) {
+      void setItemPhoto(photoTarget, photoDraft ?? null).then((upload) => {
+        if (upload.error) showToast(localizeMessage(upload.error));
+      });
+    }
+    setPhotoDraft(undefined);
+    setIsSubmitting(false);
+    setHistoryEditing(false);
+    onSaved?.({
+      ...purchase,
+      name: name.trim(),
+      quantity: parsedQuantity,
+      category,
+      notes: notes.trim() ? notes.trim() : undefined,
+      unit: unit.trim() ? unit.trim() : undefined,
+      ...(costsOn ? { cost } : {}),
+    });
   }
 
   function syncFromPurchase(item: Purchase) {
     fill(item);
     setError(null);
     setCostPromptOpen(false);
-    setEditCostOpen(false);
     setDeleteOpen(false);
     setDeleteError(null);
     void loadPin(item);
@@ -309,7 +388,6 @@ export function ItemDetailCard({
       fill(purchase);
       setError(null);
       setCostPromptOpen(false);
-      setEditCostOpen(false);
       setDeleteOpen(false);
       setDeleteError(null);
     }
@@ -325,15 +403,47 @@ export function ItemDetailCard({
   }, [paneItemId]);
 
   const detailBody =
-    purchase && !editable ? (
+    purchase && !editable && historyEditing ? (
+      <HistoryEditForm
+        purchase={purchase}
+        name={name}
+        quantity={quantity}
+        unit={unit}
+        notes={notes}
+        category={category}
+        costText={costText}
+        costInvalid={costInvalid}
+        currency={currency}
+        costsEnabled={household?.costsEnabled === true}
+        photoChanged={photoChanged}
+        quantityError={quantityError}
+        error={error ?? chooser.error}
+        photo={photoField}
+        isSubmitting={isSubmitting}
+        onCancel={cancelHistoryEdit}
+        onChangeName={setName}
+        onChangeQuantity={(value) => {
+          setQuantity(value);
+          setQuantityError(undefined);
+        }}
+        onChangeUnit={setUnit}
+        onChangeNotes={setNotes}
+        onChangeCategory={setCategory}
+        onChangeCost={(value) => {
+          setCostText(value);
+          setCostInvalid(false);
+        }}
+        onSubmit={() => void onSaveHistory()}
+      />
+    ) : purchase && !editable ? (
       <HistoryItemCard
         purchase={purchase}
-        currency={household?.currency ?? "JOD"}
+        currency={currency}
         costsEnabled={household?.costsEnabled === true}
         error={error ?? chooser.error}
         photo={photoField}
         showClose={presentation === "sheet"}
-        onEditCost={() => setEditCostOpen(true)}
+        onEdit={startHistoryEdit}
         onAskDelete={onDelete ? () => setDeleteOpen(true) : undefined}
         onClose={close}
       />
@@ -394,33 +504,6 @@ export function ItemDetailCard({
         />
       ) : null}
 
-      {purchase && household?.costsEnabled ? (
-        <CostEntrySheet
-          presentation={presentation}
-          visible={editCostOpen}
-          title={t("editCost")}
-          subtitle={purchase.name}
-          currency={household.currency}
-          items={[
-            {
-              id: purchase.id,
-              name: purchase.name,
-              initialCost: purchase.cost,
-            },
-          ]}
-          loading={isSubmitting}
-          errorMessage={editCostOpen ? error : null}
-          skipLabel={t("clearCost")}
-          onConfirm={(entries) => void onSaveEditedCost(entries[0]?.cost ?? null)}
-          onSkip={() => void onSaveEditedCost(null)}
-          onClose={() => {
-            if (!isSubmitting) {
-              setEditCostOpen(false);
-              setError(null);
-            }
-          }}
-        />
-      ) : null}
     </>
   );
 
@@ -462,7 +545,7 @@ export function ItemDetailCard({
 
   if (presentation === "pane") {
     if (!visible || !purchase) return null;
-    const costOpen = costPromptOpen || editCostOpen;
+    const costOpen = costPromptOpen;
     return (
       // Shown in the page, not in a sheet: rows already follow the language.
       <InlinePane>
@@ -478,7 +561,6 @@ export function ItemDetailCard({
                 onPress={() => {
                   if (isSubmitting) return;
                   setCostPromptOpen(false);
-                  setEditCostOpen(false);
                   setError(null);
                 }}
                 accessibilityRole="button"
@@ -509,7 +591,7 @@ export function ItemDetailCard({
   return (
     <>
       <FormSheetModal
-        visible={visible && purchase !== null && !costPromptOpen && !editCostOpen && !deleteOpen}
+        visible={visible && purchase !== null && !costPromptOpen && !deleteOpen}
         covered={chooser.covered}
         onClose={close}
         onShow={() => {
@@ -642,6 +724,195 @@ function EditItemForm({
   );
 }
 
+/** When it was bought, in the app's language. */
+function purchaseDate(purchase: Purchase, locale: string) {
+  const when = purchase.boughtAt ?? purchase.createdAt;
+  return when
+    ? new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      }).format(new Date(when))
+    : null;
+}
+
+/**
+ * A bought item being edited in History: the same form as a needed item, minus
+ * urgent, plus its cost. Who added and bought it, and when, stay as they were.
+ */
+function HistoryEditForm({
+  purchase,
+  name,
+  quantity,
+  unit,
+  notes,
+  category,
+  costText,
+  costInvalid,
+  currency,
+  costsEnabled,
+  photoChanged,
+  quantityError,
+  error,
+  photo,
+  isSubmitting,
+  onCancel,
+  onChangeName,
+  onChangeQuantity,
+  onChangeUnit,
+  onChangeNotes,
+  onChangeCategory,
+  onChangeCost,
+  onSubmit,
+}: {
+  purchase: Purchase;
+  name: string;
+  quantity: string;
+  unit: string;
+  notes: string;
+  category: PurchaseCategory;
+  costText: string;
+  costInvalid: boolean;
+  currency: string;
+  costsEnabled: boolean;
+  photoChanged: boolean;
+  quantityError?: string;
+  error: string | null;
+  photo: ReactNode;
+  isSubmitting: boolean;
+  onCancel: () => void;
+  onChangeName: (value: string) => void;
+  onChangeQuantity: (value: string) => void;
+  onChangeUnit: (value: string) => void;
+  onChangeNotes: (value: string) => void;
+  onChangeCategory: (value: PurchaseCategory) => void;
+  onChangeCost: (value: string) => void;
+  onSubmit: () => void;
+}) {
+  const { t, locale, isRTL } = useI18n();
+  const { colors, scheme } = useTheme();
+  const lens = useGlassThemeLiquid();
+  const dark = scheme === "dark";
+  const parsedQuantity = parseQuantity(quantity);
+  const parsedCost = parseCostInput(costText);
+  const savedCost = purchase.cost ?? null;
+  const costChanged =
+    costsEnabled &&
+    (parsedCost === null || !Number.isNaN(parsedCost)
+      ? parsedCost !== savedCost
+      : costText.trim() !== "");
+  const hasChanges =
+    name.trim() !== purchase.name.trim() ||
+    (parsedQuantity === null
+      ? quantity.trim() !== String(purchase.quantity)
+      : parsedQuantity !== purchase.quantity) ||
+    unit.trim() !== (purchase.unit ?? "").trim() ||
+    notes.trim() !== (purchase.notes ?? "").trim() ||
+    category !== purchase.category ||
+    costChanged ||
+    photoChanged;
+
+  const dateLabel = purchaseDate(purchase, locale);
+  const locked = [
+    { label: t("addedBy"), value: purchase.addedByName },
+    purchase.boughtByName ? { label: t("boughtBy"), value: purchase.boughtByName } : null,
+    dateLabel ? { label: t("bought"), value: dateLabel } : null,
+  ].filter((fact): fact is { label: string; value: string } => fact !== null);
+  const line = dark ? withAlpha(colors.white, 0.08) : withAlpha("#12141A", 0.08);
+  const danger = dark ? "#F07178" : "#C2414A";
+
+  return (
+    <FloatedCard>
+      <ItemSheetForm
+        title={t("editPurchaseTitle")}
+        onClose={onCancel}
+        name={name}
+        onChangeName={onChangeName}
+        quantity={quantity}
+        onChangeQuantity={onChangeQuantity}
+        quantityError={quantityError}
+        unit={unit}
+        onChangeUnit={onChangeUnit}
+        category={category}
+        onChangeCategory={onChangeCategory}
+        notes={notes}
+        onChangeNotes={onChangeNotes}
+        photo={photo}
+        extra={
+          <View className="gap-3">
+            {costsEnabled ? (
+              <View
+                className="flex-row items-center gap-3 rounded-2xl px-4"
+                style={{
+                  height: 48,
+                  backgroundColor: lens
+                    ? "transparent"
+                    : dark
+                      ? withAlpha(colors.white, 0.05)
+                      : withAlpha("#12141A", 0.04),
+                  borderWidth: 1,
+                  borderColor: costInvalid ? danger : "transparent",
+                }}
+              >
+                <GlassLens radius={16} />
+                <Ionicons name="cash-outline" size={18} color={colors.accentText} />
+                <AppText className="min-w-0 flex-1 text-sm text-cove-ink" numberOfLines={1}>
+                  {t("itemCost")}
+                </AppText>
+                <AppText className="text-xs font-semibold" style={{ color: colors.accentText }}>
+                  {currencySymbol(currency)}
+                </AppText>
+                <TextInput
+                  value={costText}
+                  onChangeText={onChangeCost}
+                  placeholder={caretGap(t("costPlaceholder"))}
+                  {...caretColors(colors.accentText)}
+                  placeholderTextColor={withAlpha(colors.muted, 0.55)}
+                  keyboardType="decimal-pad"
+                  selectTextOnFocus
+                  accessibilityLabel={t("itemCost")}
+                  textAlign={isRTL ? "left" : "right"}
+                  allowFontScaling={false}
+                  style={[
+                    singleLineInput,
+                    { minWidth: 70, fontFamily: appFont.semibold, fontSize: 15, color: colors.ink },
+                  ]}
+                />
+              </View>
+            ) : null}
+            <View>
+              {locked.map((fact, index) => (
+                <View
+                  key={fact.label}
+                  accessible
+                  accessibilityLabel={`${t("lockedField", { label: fact.label })}: ${fact.value}`}
+                  className="flex-row items-center gap-2 py-2.5"
+                  style={index < locked.length - 1 ? { borderBottomWidth: 1, borderBottomColor: line } : undefined}
+                >
+                  <Ionicons name="lock-closed" size={13} color={withAlpha(colors.muted, 0.8)} />
+                  <AppText className="text-sm text-cove-muted">{fact.label}</AppText>
+                  <AppText
+                    className="min-w-0 flex-1 text-sm text-cove-muted"
+                    style={{ textAlign: isRTL ? "left" : "right" }}
+                    numberOfLines={1}
+                  >
+                    {fact.value}
+                  </AppText>
+                </View>
+              ))}
+            </View>
+          </View>
+        }
+        error={error}
+        submitLabel={t("saveChanges")}
+        canSubmit={hasChanges && Boolean(name.trim())}
+        submitting={isSubmitting}
+        onSubmit={onSubmit}
+      />
+    </FloatedCard>
+  );
+}
+
 function HistoryItemCard({
   purchase,
   currency,
@@ -649,7 +920,7 @@ function HistoryItemCard({
   error,
   photo,
   showClose = true,
-  onEditCost,
+  onEdit,
   onAskDelete,
   onClose,
 }: {
@@ -659,7 +930,7 @@ function HistoryItemCard({
   error: string | null;
   photo: ReactNode;
   showClose?: boolean;
-  onEditCost: () => void;
+  onEdit: () => void;
   onAskDelete?: () => void;
   onClose: () => void;
 }) {
@@ -670,14 +941,7 @@ function HistoryItemCard({
   const quantityLabel = purchase.unit
     ? `${purchase.quantity} ${purchase.unit}`
     : `${purchase.quantity}`;
-  const when = purchase.boughtAt ?? purchase.createdAt;
-  const dateLabel = when
-    ? new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      }).format(new Date(when))
-    : null;
+  const dateLabel = purchaseDate(purchase, locale);
   const costLabel = costsEnabled
     ? formatMoney(purchase.cost, currency, t("noPrice"))
     : null;
@@ -772,28 +1036,24 @@ function HistoryItemCard({
         <FormMessage message={error} />
       </View>
 
-      {costsEnabled || showClose || onAskDelete ? (
-        <FloatedCardActions>
-          {costsEnabled ? (
-            <AppButton
-              compact
-              label={t("editCost")}
-              variant="secondary"
-              onPress={onEditCost}
-              style={{ flex: 1 }}
-            />
-          ) : null}
-          {showClose ? (
-            <AppButton
-              compact
-              label={t("close")}
-              variant={costsEnabled ? "primary" : "secondary"}
-              onPress={onClose}
-              style={{ flex: 1 }}
-            />
-          ) : null}
-        </FloatedCardActions>
-      ) : null}
+      <FloatedCardActions>
+        <AppButton
+          compact
+          label={t("editPurchase")}
+          variant="secondary"
+          onPress={onEdit}
+          style={{ flex: 1 }}
+        />
+        {showClose ? (
+          <AppButton
+            compact
+            label={t("close")}
+            variant="primary"
+            onPress={onClose}
+            style={{ flex: 1 }}
+          />
+        ) : null}
+      </FloatedCardActions>
     </FloatedCard>
   );
 }

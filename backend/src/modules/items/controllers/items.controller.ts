@@ -156,12 +156,18 @@ export class ItemsController {
   }
 
   @Post("homes/:homeId/items")
-  add(
+  async add(
     @CurrentUser() user: User,
     @Param("homeId", ParseUUIDPipe) homeId: string,
     @Body() body: CreateItemDto,
   ) {
-    return this.items.add(user.id, homeId, body);
+    const view = await this.items.add(user.id, homeId, body);
+    if (!body.fromLast || view.imageId) return view;
+    // The last purchase's photo comes along; the item is added even if it can't.
+    return this.images.copyLastPhoto(user.id, view.id).then(
+      (copied) => copied ?? view,
+      () => view,
+    );
   }
 
   @Patch("items/:itemId")
@@ -242,7 +248,10 @@ export class ItemsController {
     @Param("itemId", ParseUUIDPipe) itemId: string,
     @Body() body: UndoBoughtDto,
   ) {
-    return this.items.undoBought(user.id, itemId, { onlyMine: body?.onlyMine === true });
+    return this.items.undoBought(user.id, itemId, {
+      onlyMine: body?.onlyMine === true,
+      inTrip: body?.inTrip === true,
+    });
   }
 
   @Post("items/:itemId/not-found")

@@ -103,6 +103,8 @@ type TripDockCardProps = {
   onTogglePending: () => void;
   onSavePrice: (id: string, cost: number, from: Rect) => void;
   onSkipPrice: (id: string) => void;
+  /** Ticked by mistake: back to the list, out of this trip. */
+  onPutBack: (id: string) => void;
 };
 
 /**
@@ -126,6 +128,7 @@ export function TripDockCard({
   onTogglePending,
   onSavePrice,
   onSkipPrice,
+  onPutBack,
 }: TripDockCardProps) {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
@@ -307,6 +310,7 @@ export function TripDockCard({
               onToggle={onTogglePending}
               onSave={onSavePrice}
               onSkip={onSkipPrice}
+              onPutBack={onPutBack}
             />
           </View>
         </View>
@@ -322,6 +326,7 @@ function PendingPrices({
   onToggle,
   onSave,
   onSkip,
+  onPutBack,
 }: {
   pending: PendingPrice[];
   open: boolean;
@@ -329,6 +334,7 @@ function PendingPrices({
   onToggle: () => void;
   onSave: (id: string, cost: number, from: Rect) => void;
   onSkip: (id: string) => void;
+  onPutBack: (id: string) => void;
 }) {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
@@ -374,6 +380,7 @@ function PendingPrices({
               currency={currency}
               onSave={onSave}
               onSkip={onSkip}
+              onPutBack={onPutBack}
             />
           ))
         : null}
@@ -386,11 +393,13 @@ function PriceLine({
   currency,
   onSave,
   onSkip,
+  onPutBack,
 }: {
   entry: PendingPrice;
   currency: string;
   onSave: (id: string, cost: number, from: Rect) => void;
   onSkip: (id: string) => void;
+  onPutBack: (id: string) => void;
 }) {
   const { t, isRTL } = useI18n();
   const { colors, glass, scheme } = useTheme();
@@ -431,6 +440,30 @@ function PriceLine({
       entering={motionOff ? undefined : FadeIn.duration(220)}
       className="flex-row items-center gap-2"
     >
+      <Pressable
+        onPress={() => {
+          void Haptics.selectionAsync();
+          onPutBack(entry.id);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${t("putBackOnList")}, ${entry.name}`}
+        hitSlop={4}
+        className="active:opacity-70"
+      >
+        <View
+          className="h-8 w-8 items-center justify-center rounded-full"
+          style={{
+            backgroundColor: lens
+              ? "transparent"
+              : dark
+                ? withAlpha(colors.white, 0.08)
+                : withAlpha(colors.white, 0.85),
+          }}
+        >
+          <GlassLens />
+          <Ionicons name="arrow-undo" size={15} color={colors.accentText} />
+        </View>
+      </Pressable>
       <AppText numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-cove-ink">
         {entry.name}
       </AppText>

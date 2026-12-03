@@ -6,6 +6,7 @@ import {
   boughtInMonth,
   isCountableUnit,
   lastPrice,
+  lastPurchaseOf,
   priceFor,
   previousMonth,
   purchasesToCsv,
@@ -198,4 +199,18 @@ test("csv escapes text and writes each invoice total once", () => {
   assert.ok(lines[2].includes("'=SUM(A1)"));
   assert.ok(lines[2].endsWith(",,Carrefour,"));
   assert.ok(lines[3].startsWith("Total,"));
+});
+
+test("finds the newest purchase of a name, ignoring case, marks and waiting items", () => {
+  const purchases = [
+    item("Kotex", "2026-11-01T10:00:00.000Z", { quantity: 1, notes: "old" }),
+    item("kotex ", "2026-12-03T10:00:00.000Z", { quantity: 2, unit: "pack", notes: "The purple one" }),
+    item("Kotex", "2026-12-04T10:00:00.000Z", { status: "needed", quantity: 9 }),
+    item("Rice", "2026-12-05T10:00:00.000Z"),
+  ];
+  assert.deepEqual(
+    (({ quantity, unit, notes }) => ({ quantity, unit, notes }))(lastPurchaseOf(purchases, "KOTEX")!),
+    { quantity: 2, unit: "pack", notes: "The purple one" },
+  );
+  assert.equal(lastPurchaseOf(purchases, "Milk"), null);
 });

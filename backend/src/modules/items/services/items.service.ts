@@ -10,10 +10,11 @@ import { Item } from "../entities/item.entity";
 import { TripReceipt } from "../entities/trip-receipt.entity";
 import { ITEMS_REPOSITORY, type IItemsRepository, type ItemPatch } from "../repo/items-repo/items.repository";
 import { LISTS_REPOSITORY, type IListsRepository } from "../repo/lists-repo/lists.repository";
+import { nameKey } from "../utils/name-key";
 import { undoDeadline } from "../utils/shopping";
 import { CategoriesService } from "./categories.service";
 import { PinsService } from "./pins.service";
-import { ProductsService } from "./products.service";
+import { ProductsService, SQL_NAME_KEY } from "./products.service";
 import { TRIP_GAP_MS, TripsService } from "./trips.service";
 
 export type ItemView = {
@@ -94,12 +95,16 @@ export class ItemsService {
       notes?: string;
       urgent?: boolean;
       listId?: string;
+      /** From "Bought before": the newest purchase of this name fills in its details. */
+      fromLast?: boolean;
     },
     options?: { notify?: boolean },
   ) {
     await this.homes.requireMembership(userId, homeId);
     const already = input.id ? await this.itemWithId(input.id, homeId) : null;
     if (already) return (await this.withNames([already]))[0];
+    const last = input.fromLast ? await this.lastPurchase(homeId, input.name) : null;
+    if (last) input = { ...input, ...(await this.detailsOf(homeId, last, input)) };
     await this.categories.assertUsable(homeId, input.category);
     const list = await this.resolveList(homeId, input.listId);
     let item: Item;
@@ -166,6 +171,7 @@ export class ItemsService {
     if (input.unit !== undefined) changes.unit = blankToNull(input.unit);
     await this.items.patch(item.id, item.homeId, changes);
     const saved = await this.reload(item);
+    if (!needed) await this.purchaseEdited(item, saved);
     if (becameUrgent) {
       await this.items.placeNeeded(saved.homeId, saved.id, "top", saved.listId);
     }
@@ -225,10 +231,60 @@ export class ItemsService {
     return view;
   }
 
-  /** onlyMine: a trip's Undo may only take back what this person bought. */
-  async undoBought(userId: string, itemId: string, options?: { onlyMine?: boolean }) {
+  /**
+   * The newest purchase of this name in the home (same name rules as
+   * home_products), or null.
+   */
+  async lastPurchase(homeId: string, name: string) {
+    const key = nameKey(name);
+    if (!key) return null;
+    return this.itemRows
+      .createQueryBuilder("i")
+      .where("i.home_id = :homeId", { homeId })
+      .andWhere("i.status = 'bought'")
+      .andWhere(`${SQL_NAME_KEY} = :key`, { key })
+      .orderBy("coalesce(i.bought_at, i.created_at)", "DESC")
+      .addOrderBy("i.id", "DESC")
+      .getOne();
+  }
+
+  /** What a re-added item takes from its last purchase. A removed category keeps the one sent. */
+  private async detailsOf(
+    homeId: string,
+    last: Item,
+    input: { category: ItemCategory; notes?: string; unit?: string },
+  ) {
+    const usable = await this.categories
+      .assertUsable(homeId, last.category)
+      .then(() => true)
+      .catch(() => false);
+    return {
+      quantity: last.quantity,
+      unit: last.unit ?? input.unit,
+      category: usable ? last.category : input.category,
+      notes: input.notes !== undefined ? input.notes : (last.notes ?? undefined),
+    };
+  }
+
+  /**
+   * onlyMine: a trip's Undo may only take back what this person bought.
+   * inTrip: from the trip's price list, so allowed while that trip is still
+   * going (its last purchase under 90 minutes ago), not only for two minutes.
+   */
+  async undoBought(
+    userId: string,
+    itemId: string,
+    options?: { onlyMine?: boolean; inTrip?: boolean },
+  ) {
     const item = await this.requireItem(userId, itemId);
-    if (item.status !== "bought" || !item.boughtAt || !undoDeadline(item.boughtAt)) {
+    const inTime =
+      item.boughtAt !== null &&
+      (undoDeadline(item.boughtAt) ||
+        (options?.inTrip === true &&
+          options.onlyMine === true &&
+          item.boughtBy === userId &&
+          (await this.tripStillGoing(item.receiptId))));
+    if (item.status !== "bought" || !item.boughtAt || !inTime) {
       throw new DomainError(
         "UNDO_EXPIRED",
         "That item can no longer be moved back.",
@@ -935,6 +991,36 @@ export class ItemsService {
     const row = await this.itemRows.findOne({ where: { id } });
     if (row && row.homeId !== homeId) throw idTaken();
     return row;
+  }
+
+  /**
+   * A purchase edited in History: "Bought before" follows it. A new name moves
+   * the purchase from the old name's product to the new one's; either way both
+   * products take their "last" facts from the newest purchase again.
+   */
+  private async purchaseEdited(before: Item, after: Item) {
+    const renamed = nameKey(before.name) !== nameKey(after.name);
+    const same =
+      before.name === after.name &&
+      before.category === after.category &&
+      before.unit === after.unit &&
+      Number(before.quantity) === Number(after.quantity);
+    // The quantity counts too: the remembered price is per the newest purchase's quantity.
+    if (same) return;
+    await this.receipts.manager.transaction(async (manager) => {
+      if (renamed) {
+        await this.products.purchaseUndone(manager, after.homeId, before.name);
+        await this.products.recordPurchases(manager, after.homeId, [after]);
+      }
+      await this.products.priceChanged(manager, after.homeId, after.name);
+    });
+  }
+
+  /** A trip another purchase would still join (see TripsService.attachNewPurchases). */
+  private async tripStillGoing(receiptId: string | null) {
+    if (!receiptId) return false;
+    const trip = await this.receipts.findOne({ where: { id: receiptId }, select: { id: true, lastBoughtAt: true } });
+    return Boolean(trip && trip.lastBoughtAt.getTime() > Date.now() - TRIP_GAP_MS);
   }
 
   /** The item as the app sees it, after checking the user may touch it. */

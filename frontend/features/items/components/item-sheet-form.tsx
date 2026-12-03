@@ -82,8 +82,9 @@ type ItemSheetFormProps = {
   quantityError?: string;
   unit: string;
   onChangeUnit: (value: string) => void;
-  urgent: boolean;
-  onChangeUrgent: (value: boolean) => void;
+  /** Leave out onChangeUrgent to hide the urgent chip (a bought item has none). */
+  urgent?: boolean;
+  onChangeUrgent?: (value: boolean) => void;
   category: PurchaseCategory;
   onChangeCategory: (value: PurchaseCategory) => void;
   /** Leave out (with onChangeNotes) to hide the note, e.g. for pins. */
@@ -359,6 +360,7 @@ export function ItemSheetForm(props: ItemSheetFormProps) {
           <Ionicons name={unitOpen ? "chevron-up" : "chevron-down"} size={14} color={colors.muted} />
         </Pressable>
 
+        {onChangeUrgent ? (
         <Pressable
           onPress={() => {
             void Haptics.selectionAsync();
@@ -385,6 +387,7 @@ export function ItemSheetForm(props: ItemSheetFormProps) {
             {t("urgent")}
           </AppText>
         </Pressable>
+        ) : null}
       </View>
       {quantityError ? (
         <AppText className="mt-1.5 text-xs" style={{ color: "#F07178" }}>
