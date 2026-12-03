@@ -4,12 +4,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { View, useColorScheme as useSystemColorScheme } from "react-native";
 import * as SystemUI from "expo-system-ui";
 import { vars, useColorScheme } from "nativewind";
+import { useReducedMotion } from "react-native-reanimated";
 import {
   DEFAULT_ACCENT,
   DEFAULT_SURFACE_DEPTH,
@@ -36,7 +38,16 @@ import {
   writeStoredThemePreference,
   type ThemePreference,
 } from "@/lib/theme-storage";
-import { setAppNightMode } from "@/modules/app-night-mode/src";
+import { isMotionOff } from "@/lib/motion";
+import {
+  coverWithSnapshot,
+  revealTheme,
+  setAppNightMode,
+  themeFadeAvailable,
+} from "@/modules/app-night-mode/src";
+
+/** Glass pages hand their backdrop to the glass views a moment after they draw. */
+const GLASS_SETTLE_MS = 60;
 
 type ThemeContextValue = {
   /** The theme in use: the phone's, unless the user picked one. Glass counts as dark. */
@@ -63,9 +74,10 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { setColorScheme } = useColorScheme();
-  const [preference, setPreferenceState] = useState<ThemePreference>(
+  const [savedPreference, setPreferenceState] = useState<ThemePreference>(
     readStoredThemePreference,
   );
+  const preference = savedPreference;
   const system = useSystemColorScheme();
   const glass = preference === "glass";
   const scheme: ThemeScheme =
@@ -130,10 +142,74 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     });
   }, [scheme, preference, accent, surfaceDepth, glassFrost, colors.ice, setColorScheme]);
 
-  const setPreference = useCallback((next: ThemePreference) => {
-    setPreferenceState(next);
-    writeStoredThemePreference(next);
-  }, []);
+  // The theme cross-fade (Android): a picture of the screen covers the app,
+  // the theme changes underneath, then the picture fades out. See ThemeFade.kt.
+  const systemReducedMotion = useReducedMotion();
+  /** The last theme picked, which may not be on screen yet while its picture is taken. */
+  const pickedRef = useRef(savedPreference);
+  /** The theme on screen. */
+  const shownRef = useRef(savedPreference);
+  const glassRef = useRef(glass);
+  useEffect(() => {
+    shownRef.current = savedPreference;
+    glassRef.current = glass;
+  }, [savedPreference, glass]);
+  /** The picture to fade out once the theme it hides has been drawn. */
+  const revealIdRef = useRef(0);
+  /** Whether the picture shows the Glass theme; Glass is laid out differently. */
+  const coveredGlassRef = useRef(false);
+  const pickCountRef = useRef(0);
+
+  const setPreference = useCallback(
+    (next: ThemePreference) => {
+      if (next === pickedRef.current) return;
+      pickedRef.current = next;
+      writeStoredThemePreference(next);
+      // Animations off (or the phone's "remove animations"): the switch stays instant.
+      if (!themeFadeAvailable || systemReducedMotion || isMotionOff()) {
+        setPreferenceState(next);
+        return;
+      }
+      const pick = ++pickCountRef.current;
+      void coverWithSnapshot().then((id) => {
+        // A newer pick took over while this picture was taken; it applies its own theme.
+        if (pick !== pickCountRef.current) return;
+        if (id !== 0 && next === shownRef.current) {
+          // Already on screen (picked away and back quickly): nothing will re-draw.
+          revealTheme(id);
+          return;
+        }
+        revealIdRef.current = id;
+        coveredGlassRef.current = glassRef.current;
+        setPreferenceState(next);
+      });
+    },
+    [systemReducedMotion],
+  );
+
+  const ice = colors.ice;
+  // Runs after the new theme is committed: wait for it to be drawn, then fade the picture.
+  useEffect(() => {
+    const id = revealIdRef.current;
+    if (id === 0) return;
+    revealIdRef.current = 0;
+    // Into or out of Glass the pages do not line up, so fade through the new background.
+    const through = coveredGlassRef.current !== glass ? ice : null;
+    let frame = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (glass) timer = setTimeout(() => revealTheme(id, through), GLASS_SETTLE_MS);
+        else revealTheme(id, through);
+      });
+    });
+    return () => {
+      // A newer theme replaced this one before it was revealed; its own reveal
+      // (or the native fallback) clears the picture.
+      cancelAnimationFrame(frame);
+      if (timer) clearTimeout(timer);
+    };
+  }, [savedPreference, glass, ice]);
 
   /** Picking light or dark is an explicit choice that stops following the phone. */
   const setScheme = useCallback(
