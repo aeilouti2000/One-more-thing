@@ -382,7 +382,7 @@ export function HostOnly({
             style={{
               bottom: "100%",
               marginBottom: 6,
-              [isRTL ? "left" : "right"]: 12,
+              ...(isRTL ? { left: 12 } : { right: 12 }),
               // Floats over the next card, so it is solid in Glass too.
               backgroundColor: glass ? colors.overlay : scheme === "dark" ? colors.mist : colors.ink,
               shadowColor: "#000000",

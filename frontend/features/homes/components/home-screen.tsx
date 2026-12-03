@@ -103,11 +103,8 @@ export default function HomeScreen({ view = "hub" }: { view?: HomeView } = {}) {
 
   async function onRefresh() {
     setIsRefreshing(true);
-    try {
-      await refresh();
-    } finally {
-      setIsRefreshing(false);
-    }
+    // `.finally()` rather than try/finally, which the React Compiler can't compile.
+    await refresh().finally(() => setIsRefreshing(false));
   }
 
   function toggleHome(homeId: string) {

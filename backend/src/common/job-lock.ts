@@ -8,6 +8,7 @@ import { DataSource } from "typeorm";
 export const JOB_LOCKS = {
   pins: 7001,
   maintenance: 7002,
+  copyPhotos: 7003,
 } as const;
 
 /**

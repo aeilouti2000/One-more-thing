@@ -7,11 +7,10 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AppState } from "react-native";
 import { PURCHASE_CATEGORIES, getCategoryLabel } from "@/constants/categories";
 import { createCategory, deleteCategory, fetchCategories, type HomeCategory } from "@/features/items/api/categories";
-import { emitListChanged, onListChanged } from "@/features/items/utils/list-sync";
-import { syncHome } from "@/features/sync/engine";
+import { emitListChanged } from "@/features/items/utils/list-sync";
+import { onSyncFinished, syncHome } from "@/features/sync/engine";
 import { qk, queryClient, readCache } from "@/features/offline/query-client";
 import { useHousehold } from "@/features/homes/providers/household-provider";
 import { useI18n } from "@/providers/LanguageProvider";
@@ -48,21 +47,15 @@ export function CategoriesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!homeId) return;
-    // Categories come with the home's sync; the old endpoint covers a failed sync.
-    const load = () =>
-      void syncHome(homeId).then((result) => {
-        if (result.error) void fetchCategories(homeId);
-      });
-    load();
-    // A partner may add or remove a category while this phone is open.
-    const stopListening = onListChanged(load);
-    const appState = AppState.addEventListener("change", (state) => {
-      if (state === "active") load();
+    // Categories come with the home's sync, which already runs whenever the
+    // lists reload (a change, a partner's push, back in the app): one request
+    // serves every screen. The old endpoint covers a sync that failed.
+    const stop = onSyncFinished((syncedHome, result) => {
+      if (syncedHome === homeId && result.error) void fetchCategories(homeId);
     });
-    return () => {
-      stopListening();
-      appState.remove();
-    };
+    // A home just opened: shares a sync already starting, or starts one.
+    void syncHome(homeId);
+    return stop;
   }, [homeId]);
 
   const addCategory = useCallback(

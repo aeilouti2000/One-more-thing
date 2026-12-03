@@ -99,7 +99,7 @@ export function StepSlider({
           style={[
             {
               position: "absolute",
-              [isRTL ? "right" : "left"]: THUMB / 2,
+              ...(isRTL ? { right: THUMB / 2 } : { left: THUMB / 2 }),
               height: TRACK,
               borderRadius: TRACK / 2,
               backgroundColor: colors.accent,

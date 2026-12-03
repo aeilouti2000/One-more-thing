@@ -1,5 +1,5 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
-import { Inject, Injectable } from "@nestjs/common";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { type ExecutionContext, Inject, Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ThrottlerGuard } from "@nestjs/throttler";
 import type { AppConfig } from "../config/env";
@@ -8,6 +8,36 @@ type ThrottledRequest = {
   ip?: string;
   path?: string;
   headers?: Record<string, string | string[] | undefined>;
+  body?: unknown;
+};
+
+const REFRESH_PATH = "/api/auth/refresh";
+
+/**
+ * POST /auth/refresh is counted per sign-in (per refresh token), not per IP
+ * address: mobile carriers put many phones behind one address, and they all
+ * refresh every 15 minutes. A request without a token falls back to its IP.
+ * Only a hash of the token is kept as the counter's name.
+ */
+export function refreshTracker(req: ThrottledRequest): Promise<string> {
+  const body = req.body as { refreshToken?: unknown } | undefined;
+  const token = typeof body?.refreshToken === "string" ? body.refreshToken : "";
+  if (!token) return Promise.resolve(req.ip ?? "unknown");
+  return Promise.resolve(`refresh:${createHash("sha256").update(token).digest("hex").slice(0, 32)}`);
+}
+
+/**
+ * A second, looser limit on refresh per IP address, so one address cannot try
+ * token after token: high enough for hundreds of phones behind one carrier
+ * address. Registered in app.module.ts; it only counts refresh requests.
+ */
+export const REFRESH_IP_THROTTLER = {
+  name: "refresh-ip",
+  ttl: 60_000,
+  limit: 300,
+  skipIf: (context: ExecutionContext) =>
+    (context.switchToHttp().getRequest<ThrottledRequest>().path ?? "").toLowerCase() !== REFRESH_PATH,
+  getTracker: (req: ThrottledRequest) => Promise.resolve(req.ip ?? "unknown"),
 };
 
 /**

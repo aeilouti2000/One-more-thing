@@ -55,19 +55,19 @@ export default function LoginScreen() {
     setIsSubmitting(true);
     setError(null);
     setFieldErrors({});
+    // No `finally`: the React Compiler can't compile it, so the reset runs
+    // after the try/catch, which every path reaches.
     try {
       const result = await signIn(username.trim(), password);
       if (result.error) {
         setError(result.error);
-        return;
+      } else {
+        router.replace("/");
       }
-
-      router.replace("/");
     } catch (submitError) {
       setError(formatAppError(submitError));
-    } finally {
-      setIsSubmitting(false);
     }
+    setIsSubmitting(false);
   }
 
   return (

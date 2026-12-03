@@ -37,9 +37,14 @@ export class MaintenanceController {
    */
   @Post("copy-photos")
   @HttpCode(HttpStatus.OK)
-  copyPhotos(@Headers("x-cron-secret") secret: string | undefined) {
+  async copyPhotos(@Headers("x-cron-secret") secret: string | undefined) {
     this.assertSecret(secret);
-    return this.images.copyToStorage(50);
+    // One copy run at a time: two at once would copy the same photos twice.
+    let result = null;
+    const ran = await this.jobLock.runExclusive(JOB_LOCKS.copyPhotos, async () => {
+      result = await this.images.copyToStorage(50);
+    });
+    return ran ? result : { busy: true };
   }
 
   @Post("run")

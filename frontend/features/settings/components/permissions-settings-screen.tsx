@@ -108,10 +108,11 @@ export default function PermissionsSettingsScreen() {
       }
     } catch {
       // The row below shows whatever the phone ended up granting.
-    } finally {
-      setBusy(null);
-      await reload();
     }
+    // No `finally` (the React Compiler can't compile it): every path above
+    // reaches these lines.
+    setBusy(null);
+    await reload();
   }
 
   return (

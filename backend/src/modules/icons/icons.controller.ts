@@ -14,7 +14,7 @@ import {
 } from "@nestjs/common";
 import { AuthGuard } from "@nestjs/passport";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { SkipThrottle } from "@nestjs/throttler";
+import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import type { Response } from "express";
 import { CurrentUser } from "../../common/current-user.decorator";
 import type { User } from "../../users/user.entity";
@@ -38,6 +38,8 @@ export class HomeIconsController {
 
   /** Multipart: `kind`, `key` or `name`, and the image as `file`. */
   @Put("image")
+  // Per person (see UserThrottlerGuard): photos are heavy for the server.
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 10 * 1024 * 1024, files: 1 } }))
   setImage(
     @CurrentUser() user: User,

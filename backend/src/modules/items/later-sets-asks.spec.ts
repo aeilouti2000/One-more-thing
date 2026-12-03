@@ -122,11 +122,11 @@ describe("Sets", () => {
   const itemsRepo = {
     findNeeded: jest.fn(async () => needed),
     setLater: jest.fn(async (..._args: unknown[]) => 1),
-    insertMany: jest.fn(async (rows: Record<string, unknown>[]) => {
+    // Saved and placed after the urgent ones in one step, like the real one.
+    insertManyPlaced: jest.fn(async (rows: Record<string, unknown>[], _listId: string) => {
       inserted = rows.map((row, index) => ({ id: `n${index}`, ...row }));
       return inserted;
     }),
-    placeNeededMany: jest.fn(async (..._args: unknown[]) => undefined),
   };
   const lists = {
     findActiveById: jest.fn(async (id: string) => ({ id })),
@@ -179,9 +179,9 @@ describe("Sets", () => {
     // One look at the categories, under the list's lock.
     expect(categories.usableResolver).toHaveBeenCalledTimes(1);
     expect(lockQuery).toHaveBeenCalledWith(expect.any(String), ["set-add:l1"]);
-    // One ordering pass for the whole set, and one queued notice per item.
-    expect(itemsRepo.placeNeededMany).toHaveBeenCalledTimes(1);
-    expect(itemsRepo.placeNeededMany).toHaveBeenCalledWith("h1", ["n0", "n1"], "l1");
+    // Saved and placed in one pass for the whole set, and one queued notice per item.
+    expect(itemsRepo.insertManyPlaced).toHaveBeenCalledTimes(1);
+    expect(itemsRepo.insertManyPlaced).toHaveBeenCalledWith(expect.any(Array), "l1");
     expect(notifications.notifyItemAdded).toHaveBeenCalledTimes(2);
   });
 

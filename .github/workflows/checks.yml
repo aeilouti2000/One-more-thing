@@ -1,0 +1,92 @@
+# The app's and the server's checks on every push and pull request: type
+# check, lint, unit tests, and the server's tests against a real Postgres.
+# Nothing is built, deployed or published; no secrets are needed.
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # The same Node as the server's Docker image (backend/Dockerfile).
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  backend-db:
+    name: Server with Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      # Like backend/docker-compose.yml; each test makes and drops its own database.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: omt
+          POSTGRES_PASSWORD: omt
+          POSTGRES_DB: omt
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U omt -d omt"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_ADMIN_URL: postgres://omt:omt@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run test:db
+
+  frontend:
+    name: App
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # Expo writes this file on `expo start` and it is gitignored; it brings
+      # Expo's types (CSS imports, assets) to the type check.
+      - run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test

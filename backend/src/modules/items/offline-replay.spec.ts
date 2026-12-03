@@ -17,7 +17,8 @@ describe("Changes sent again after being offline", () => {
     return typeof id === "string" ? [id] : id.value;
   };
   const itemsRepo = {
-    insert: jest.fn(async (input: Record<string, unknown>) => {
+    // Saved and placed in one step, like the real one.
+    insertPlaced: jest.fn(async (input: Record<string, unknown>, _slot?: string) => {
       const row = { id: `made-${rows.length + 1}`, ...input } as Row;
       rows.push(row);
       return row;

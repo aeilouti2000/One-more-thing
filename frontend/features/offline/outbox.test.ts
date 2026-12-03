@@ -133,6 +133,28 @@ test("the connection drops mid-send: the change waits and is sent again later", 
   assert.equal(tries, 2);
 });
 
+test("a busy server: the screen is told 'queued', the change backs off and goes through later", async () => {
+  let tries = 0;
+  const busyThenOk = defineChange<{ name: string }, string>("test.busy", async (payload) => {
+    tries += 1;
+    // The session could not be renewed just then (what lib/api throws)...
+    if (tries === 1) throw Object.assign(new Error("Request failed"), { code: "NETWORK", status: 503, retryAfterMs: 1000 });
+    // ...then the server limits requests.
+    if (tries === 2) throw Object.assign(new Error("Too many requests"), { status: 429, retryAfterMs: 1000 });
+    return payload.name;
+  });
+  const result = await perform(busyThenOk, { name: "milk" }, label("Milk"));
+  // The screen does not wait for the server to recover.
+  assert.deepEqual(result, { queued: true, error: null });
+  assert.equal(pendingCount(), 1);
+  // Not retried every 0.8 s, and the app still counts as online.
+  await wait(900);
+  assert.equal(tries, 1);
+  assert.equal(isOnline(), true);
+  await until(() => pendingCount() === 0, 5000);
+  assert.equal(tries, 3);
+});
+
 test("deleting something already gone counts as done, also after waiting", async () => {
   const events: OutboxEvent[] = [];
   const stop = onOutboxEvent((event) => events.push(event));

@@ -3,7 +3,16 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository, type EntityManager } from "typeorm";
 import { User } from "../../../../users/user.entity";
 import { Item } from "../../entities/item.entity";
-import { applyNeededOrder, placeNeededItem, placeNeededItems } from "../../utils/item-order";
+import {
+  applyNeededOrder,
+  insertManyPlaced,
+  insertPlaced,
+  placeNeededItem,
+  placeNeededSequence,
+  placeWithin,
+  type Placement,
+  type Slot,
+} from "../../utils/item-order";
 import { IItemsRepository, type ItemPatch, type NewItemInput } from "./items.repository";
 
 @Injectable()
@@ -27,6 +36,18 @@ export class TypeormItemsRepository implements IItemsRepository {
 
   async insert(input: NewItemInput) {
     return this.items.save(this.items.create(input));
+  }
+
+  insertPlaced(input: NewItemInput, slot: Slot) {
+    return insertPlaced(this.items, input, slot);
+  }
+
+  insertManyPlaced(inputs: NewItemInput[], listId: string) {
+    return insertManyPlaced(this.items, inputs, listId);
+  }
+
+  async placeNeededWithin(manager: EntityManager, homeId: string, placements: Placement[]) {
+    await placeWithin(manager, homeId, placements);
   }
 
   async patch(id: string, homeId: string, changes: ItemPatch) {
@@ -114,10 +135,6 @@ export class TypeormItemsRepository implements IItemsRepository {
     const rows = inputs.map((input) => this.items.create(input));
     // Saved together in one transaction; save() fills in ids and dates.
     return this.items.save(rows);
-  }
-
-  placeNeededMany(homeId: string, itemIds: string[], listId: string) {
-    return placeNeededItems(this.items, homeId, itemIds, listId);
   }
 
   findLatestByName(homeId: string, name: string) {
@@ -220,6 +237,15 @@ export class TypeormItemsRepository implements IItemsRepository {
     listId?: string,
   ) {
     return placeNeededItem(this.items, homeId, itemId, slot, listId);
+  }
+
+  placeNeededSequence(homeId: string, placements: Placement[], patch?: { ids: string[]; changes: ItemPatch }) {
+    const before =
+      patch && patch.ids.length > 0 && Object.keys(patch.changes).length > 0
+        ? (manager: EntityManager) =>
+            manager.getRepository(Item).update({ id: In(patch.ids), homeId, status: "needed" }, patch.changes)
+        : undefined;
+    return placeNeededSequence(this.items, homeId, placements, before);
   }
 
   applyNeededOrder(homeId: string, ids: string[]) {

@@ -6,7 +6,7 @@ import {
   outboxRuntime,
   queryClient,
 } from "@/features/offline/query-client";
-import { failureKind } from "@/features/offline/rules";
+import { failureKind, UNKNOWN_CHANGE } from "@/features/offline/rules";
 import { formatAppError } from "@/lib/errors";
 
 /**
@@ -83,9 +83,9 @@ export function defineChange<P, R = unknown>(
   return kind;
 }
 
-/** Thrown for a saved change whose code is not loaded; it stays in the queue. */
+/** Thrown for a saved change whose code is not loaded; it stays in the queue for a while. */
 class UnknownKindError extends Error {
-  code = "NETWORK";
+  code = UNKNOWN_CHANGE;
 }
 
 // The queue itself (one at a time, the retry rules) is set up beside the query
@@ -215,9 +215,11 @@ export function send<P, R>(kind: Kind<P, R>, payload: P, label: ChangeLabel): Pr
     };
     const check = () => {
       const state = mutation.state;
+      // No connection, or a busy server: the change stays in the queue until it
+      // goes through, so the screen keeps it instead of waiting for the answer.
       const waiting =
         (state.isPaused && !isOnline()) ||
-        (state.failureCount > 0 && failureKind(state.failureReason) === "offline");
+        (state.failureCount > 0 && failureKind(state.failureReason) !== "refused");
       if (waiting) finish({ ok: true, queued: true });
     };
     stops.push(

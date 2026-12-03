@@ -122,9 +122,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
+    // "system" hands control back to the phone, so its changes reach us.
+    // Worked out before the `try`: the React Compiler can't compile a
+    // conditional inside one.
+    const nativeScheme = preference === "system" ? "system" : scheme;
     try {
-      // "system" hands control back to the phone, so its changes reach us.
-      setColorScheme(preference === "system" ? "system" : scheme);
+      setColorScheme(nativeScheme);
     } catch {
       // NativeWind still applies CSS variables from the root style.
     }

@@ -137,7 +137,8 @@ export class SetsService {
       // A category deleted since the set was saved falls back to "Other".
       const usable = await this.categories.usableResolver(set.homeId);
 
-      const rows = await this.itemsRepo.insertMany(
+      // Saved and placed after the urgent ones in one transaction.
+      const rows = await this.itemsRepo.insertManyPlaced(
         fresh.map((item) => ({
           homeId: set.homeId,
           listId: list.id,
@@ -152,10 +153,6 @@ export class SetsService {
           boughtBy: null,
           boughtAt: null,
         })),
-      );
-      await this.itemsRepo.placeNeededMany(
-        set.homeId,
-        rows.map((item) => item.id),
         list.id,
       );
       return { created: rows, restoreIds, skipped };

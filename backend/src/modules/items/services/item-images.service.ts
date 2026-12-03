@@ -3,7 +3,7 @@ import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Not, type Repository } from "typeorm";
 import { DomainError } from "../../../common/domain.error";
-import { NotAPhotoError, photoVariants } from "../../../common/storage/images";
+import { NotAPhotoError, PhotoQueueFullError, photosBusy, photoVariants } from "../../../common/storage/images";
 import { photoKey } from "../../../common/storage/keys";
 import { STORAGE, type Storage } from "../../../common/storage/storage";
 import { HomesService } from "../../homes/services/homes.service";
@@ -52,6 +52,7 @@ export class ItemImagesService {
     try {
       photo = await photoVariants(file.buffer);
     } catch (error) {
+      if (error instanceof PhotoQueueFullError) throw photosBusy();
       if (!(error instanceof NotAPhotoError)) this.logger.warn(`Photo could not be processed: ${String(error)}`);
       throw new DomainError("IMAGE_INVALID", "That photo couldn't be read.", HttpStatus.BAD_REQUEST);
     }

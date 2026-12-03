@@ -1,5 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { ViewHandle } from "@/lib/native-refs";
 import { StyleSheet, View } from "react-native";
 import { useDragOverlay } from "@/components/ui/DragOverlay";
@@ -121,7 +129,17 @@ export function ReorderableList({
   onItemLongPress,
   renderRow,
 }: ReorderableListProps) {
-  const [rows, setRows] = useState(items);
+  // The rows shown, with the place each new row starts from on its first frame
+  // (`seed`). The seed is worked out whenever the rows change, from the heights
+  // measured so far, so render never reads the measurements (refs).
+  const [view, setView] = useState(() => ({
+    rows: items,
+    seed: buildLayout(
+      items.map((item) => item.id),
+      items.map(() => FIRST_HEIGHT_GUESS),
+    ),
+  }));
+  const rows = view.rows;
   const dragging = useRef(false);
   const committed = useRef(false);
   const publishQueued = useRef(false);
@@ -181,6 +199,10 @@ export function ReorderableList({
     layout.set(measuredLayout(rowsRef.current));
   }
 
+  function setRows(next: Purchase[]) {
+    setView({ rows: next, seed: measuredLayout(next) });
+  }
+
   // Rows measure one by one; publish once for the whole batch.
   function queuePublish() {
     if (publishQueued.current) return;
@@ -215,9 +237,11 @@ export function ReorderableList({
   }, [items]);
 
   // The drag maths needs the new rows and positions as soon as rows change.
-  useLayoutEffect(() => {
+  const publishUnlessDragging = useEffectEvent(() => {
     if (!dragging.current) publishLayout();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- publishLayout only reads refs
+  });
+  useLayoutEffect(() => {
+    publishUnlessDragging();
   }, [rows]);
 
   function hold(active: boolean) {
@@ -277,8 +301,7 @@ export function ReorderableList({
   }
 
   // Each row's place for its first frame, before the UI thread takes over.
-  // eslint-disable-next-line react-hooks/refs -- measured heights only seed a new row's starting position; later moves come from the shared layout
-  const firstLayout = measuredLayout(rows);
+  const firstLayout = view.seed;
   const containerStyle = useAnimatedStyle(() => ({ height: layout.value.total }));
 
   return (
@@ -473,18 +496,12 @@ function DragHandle({
 }) {
   const { colors } = useTheme();
   const { t } = useI18n();
-  const callbacks = useRef({ onHold, onBegin, onCommit, onLongPress });
+  // Stable functions that call the latest handlers, so the gesture is built
+  // once and never rebuilt (or cut off) mid-drag when a handler changes.
+  const relay = useHandleRelay({ onHold, onBegin, onCommit, onLongPress });
 
-  useLayoutEffect(() => {
-    callbacks.current = { onHold, onBegin, onCommit, onLongPress };
-  });
-
-  /* eslint-disable react-hooks/refs -- gesture callbacks read the latest handlers via a ref when they fire, not during render */
   const gesture = useMemo(() => {
-    const hold = (active: boolean) => callbacks.current.onHold(active);
-    const begin = () => callbacks.current.onBegin();
-    const commitDrag = (from: number, to: number) => callbacks.current.onCommit(from, to);
-    const longPress = () => callbacks.current.onLongPress?.();
+    const { hold, begin, commitDrag, longPress } = relay;
     const scrollOffset = scroll?.offset;
 
     return Gesture.Exclusive(
@@ -571,7 +588,7 @@ function DragHandle({
           runOnJS(longPress)();
         }),
     );
-    // Shared values are stable. JS callbacks are read through the ref at call time.
+    // Shared values and the relay are stable.
   }, [
     activeIndex,
     dragX,
@@ -580,6 +597,7 @@ function DragHandle({
     hiddenId,
     id,
     layout,
+    relay,
     scroll?.offset,
     scrollShift,
     scrollStart,
@@ -587,7 +605,6 @@ function DragHandle({
     shown,
     targetIndex,
   ]);
-  /* eslint-enable react-hooks/refs */
 
   return (
     <GestureDetector gesture={gesture}>
@@ -595,14 +612,40 @@ function DragHandle({
         accessibilityRole="button"
         accessibilityLabel={t("reorderItem")}
         className="justify-center py-1"
-        onTouchStart={() => callbacks.current.onHold(true)}
-        onTouchEnd={() => callbacks.current.onHold(false)}
-        onTouchCancel={() => callbacks.current.onHold(false)}
+        onTouchStart={() => relay.hold(true)}
+        onTouchEnd={() => relay.hold(false)}
+        onTouchCancel={() => relay.hold(false)}
       >
         <Ionicons name="reorder-three" size={22} color={colors.muted} />
       </View>
     </GestureDetector>
   );
+}
+
+type HandleCallbacks = {
+  onHold: (active: boolean) => void;
+  onBegin: () => void;
+  onCommit: (from: number, to: number) => void;
+  onLongPress?: () => void;
+};
+
+/**
+ * Functions that never change but always call the handlers of the last
+ * render (kept in a ref, updated after each commit). Gestures and touches
+ * call them only after the commit, never during render.
+ */
+function useHandleRelay(callbacks: HandleCallbacks) {
+  const latest = useRef(callbacks);
+  useLayoutEffect(() => {
+    latest.current = callbacks;
+  });
+  const [relay] = useState(() => ({
+    hold: (active: boolean) => latest.current.onHold(active),
+    begin: () => latest.current.onBegin(),
+    commitDrag: (from: number, to: number) => latest.current.onCommit(from, to),
+    longPress: () => latest.current.onLongPress?.(),
+  }));
+  return relay;
 }
 
 function StaticHandle() {
