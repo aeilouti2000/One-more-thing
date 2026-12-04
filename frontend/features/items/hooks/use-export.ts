@@ -13,6 +13,7 @@ export function useExportPurchases() {
   const { t } = useI18n();
   const categoryLabel = useCategoryLabeler();
   const [isExporting, setIsExporting] = useState(false);
+  const currency = household?.currency ?? "";
 
   const exportItems = useCallback(
     async (items: Purchase[], name: string): Promise<{ error: string | null }> => {
@@ -29,7 +30,7 @@ export function useExportPurchases() {
             category: t("category"),
             list: t("exportList"),
             boughtBy: t("exportBoughtBy"),
-            price: `${t("exportPrice")} (${household?.currency ?? ""})`,
+            price: `${t("exportPrice")} (${currency})`,
             invoice: t("invoiceTitle"),
             invoiceTotal: t("exportInvoiceTotal"),
             total: t("exportTotal"),
@@ -46,7 +47,7 @@ export function useExportPurchases() {
         setIsExporting(false);
       }
     },
-    [categoryLabel, household?.currency, t],
+    [categoryLabel, currency, t],
   );
 
   return { exportItems, isExporting };

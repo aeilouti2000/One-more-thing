@@ -853,6 +853,8 @@ export default function ItemsScreen() {
     // Lists arrive after the request. The saved copy is applied during render.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async load updates list state on completion
     void loadLists(homeId);
+    // Loads again only for another home; loadLists itself changes every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [homeId]);
 
   // A tapped notification asks for its list (the home switch happens first).

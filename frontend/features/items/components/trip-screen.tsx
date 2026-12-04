@@ -194,10 +194,11 @@ function TripBody() {
     return trip && trip.listId === listId ? trip : null;
   });
   const endRequested = resumed !== null && params.end === "1";
-  const [startedAt] = useState(() => resumed?.startedAt ?? Date.now());
+  const [openedAt] = useState(() => Date.now());
+  const [startedAt] = useState(() => resumed?.startedAt ?? openedAt);
   // Opening the trip (again) is activity too: a continued trip must not end
   // itself a few minutes after it was picked back up.
-  const lastActivityRef = useRef(Date.now());
+  const lastActivityRef = useRef(openedAt);
   const [actionError, setActionError] = useState<string | null>(null);
   const [undoId, setUndoId] = useState<string | null>(null);
   // Just put back on the list from the price list; its toast can tick it again.
@@ -796,7 +797,7 @@ function TripBody() {
           void releaseShopLock(homeId, listId);
         }
       };
-    }, [adoptLock, closePage, homeId, listId, multiMemberHome, refresh, resumed, t]),
+    }, [adoptLock, closePage, endMyAsk, homeId, listId, multiMemberHome, refresh, resumed, t]),
   );
 
   async function saveNameAndExit() {

@@ -159,6 +159,12 @@ export function GlassTabBar({
   const glassTag = useGlassTargetTag(useTabGlassTarget());
   const { enabled: liquidEnabled } = useLiquidGlassSetting();
   const liquid = liquidGlassAvailable && liquidEnabled && AnimatedLiquidGlass != null;
+  // A phone that can draw liquid glass but has the switch off: the bar keeps
+  // the glass bar's layout and pill (drawn flat), so switching it off changes
+  // only the effects. Phones without liquid glass (iPhone, web, older
+  // Android) keep the plain bar's own pill.
+  const flatGlassPill = !liquid && liquidGlassAvailable;
+  const glassLayout = liquid || flatGlassPill;
   // A finger resting on the bar, where it came down, and whether it came
   // down recently enough for its lift to count as a tap.
   const pressed = useSharedValue(0);
@@ -246,7 +252,7 @@ export function GlassTabBar({
   // give up the room. So the pill at either end is the same size, and sits
   // against the bar's edge the same way, on every page. (The old bar squeezes
   // all the tabs alike; see `tabAt` and `indicator`.)
-  const endsStayWide = liquid && count >= 3;
+  const endsStayWide = glassLayout && count >= 3;
 
   /** Left edge of tab i's cell in the glass bar, before mirroring for right-to-left. */
   const glassLeft = (i: number) => {
@@ -345,7 +351,7 @@ export function GlassTabBar({
     })
     .onStart((event) => {
       held.set(withSpring(1, PRESS_SPRING));
-      const at = liquid ? glassAt(event.x) : tabAt(event.x);
+      const at = glassLayout ? glassAt(event.x) : tabAt(event.x);
       hover.set(Math.round(at));
       lead.set(withSpring(at, DRAG_LEAD_SPRING));
       trail.set(withSpring(at, DRAG_TRAIL_SPRING));
@@ -353,7 +359,7 @@ export function GlassTabBar({
       runOnJS(setHoverIndex)(Math.round(at));
     })
     .onUpdate((event) => {
-      const at = liquid ? glassAt(event.x) : tabAt(event.x);
+      const at = glassLayout ? glassAt(event.x) : tabAt(event.x);
       lead.set(withSpring(at, DRAG_LEAD_SPRING));
       trail.set(withSpring(at, DRAG_TRAIL_SPRING));
       spot.set(withSpring(at, GLASS_FOLLOW_SPRING));
@@ -491,8 +497,9 @@ export function GlassTabBar({
     if (rtl.value === 1) middle = width - middle;
     // Faster is longer and flatter, like a drop being pulled.
     const pull = Math.abs(speed.value);
-    const scaleX = swellX.value / (1 - Math.min(0.2, pull * 0.75));
-    const scaleY = swellY.value * (1 - Math.min(0.2, pull * 0.25));
+    // The flat pill is no lens: it neither swells nor stretches.
+    const scaleX = flatGlassPill ? 1 : swellX.value / (1 - Math.min(0.2, pull * 0.75));
+    const scaleY = flatGlassPill ? 1 : swellY.value * (1 - Math.min(0.2, pull * 0.25));
     // Whatever its size, the pill stays inside the bar.
     const half = (pill * scaleX) / 2;
     const room = EDGE_GAP / 2;
@@ -518,6 +525,13 @@ export function GlassTabBar({
   const pillSheen = dark
     ? ([withAlpha(colors.white, 0.2), withAlpha(colors.white, 0)] as const)
     : ([withAlpha(colors.white, 0.65), withAlpha(colors.white, 0.05)] as const);
+
+  // The flat glass pill: the glass pill's wash, and on light themes a fine
+  // light edge in place of its rim.
+  const pillFlat = dark
+    ? withAlpha(colors.white, PILL_TINT)
+    : withAlpha(colors.accentText, PILL_TINT_LIGHT);
+  const pillEdge = dark ? "transparent" : withAlpha(colors.white, 0.7);
 
   const barTint = processColor(
     withAlpha(dark ? colors.deep : colors.mist, BAR_TINT),
@@ -575,6 +589,16 @@ export function GlassTabBar({
               style={StyleSheet.absoluteFill}
             />
           </Animated.View>
+        ) : flatGlassPill ? (
+          // The glass pill's size, place and motion, with its resting wash
+          // drawn flat (there is no page behind it to frost).
+          <Animated.View
+            style={[
+              styles.pill,
+              { backgroundColor: pillFlat, borderColor: pillEdge },
+              glassPill,
+            ]}
+          />
         ) : (
           <Animated.View
             style={[

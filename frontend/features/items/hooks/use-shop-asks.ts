@@ -22,11 +22,6 @@ let state: State = { homeId: null, asks: NONE };
 let lastFetchAt = 0;
 /** The check on its way, and the home it is for. */
 let inflight: { homeId: string; run: Promise<void> } | null = null;
-/**
- * Goes up with every change made here (an answer just given, a question
- * ended). A check that started before it would put the older state back.
- */
-let localVersion = 0;
 /** When the last change was made here; a sync that left before it is older. */
 let lastLocalChangeAt = 0;
 const listeners = new Set<() => void>();
@@ -107,7 +102,6 @@ export function refreshShopAsksIfShown(homeId: string) {
 /** Puts a fresh answer from the server on screen without another request. */
 export function adoptShopAsk(ask: ShopAsk) {
   if (state.homeId !== ask.homeId) return;
-  localVersion += 1;
   lastLocalChangeAt = Date.now();
   const rest = state.asks.filter((entry) => entry.id !== ask.id);
   const next = isOpenAsk(ask) ? [ask, ...rest] : rest;
@@ -117,7 +111,6 @@ export function adoptShopAsk(ask: ShopAsk) {
 
 export function dropShopAsk(askId: string) {
   if (!state.asks.some((ask) => ask.id === askId)) return;
-  localVersion += 1;
   lastLocalChangeAt = Date.now();
   const rest = state.asks.filter((ask) => ask.id !== askId);
   if (state.homeId) writeCache<ShopAsk[]>(qk.asks(state.homeId), rest);
@@ -126,7 +119,6 @@ export function dropShopAsk(askId: string) {
 
 /** Signed out, or someone else signed in: their questions are not this person's. */
 export function resetShopAsks() {
-  localVersion += 1;
   lastFetchAt = 0;
   if (state.homeId !== null || state.asks !== NONE) publish({ homeId: null, asks: NONE });
 }

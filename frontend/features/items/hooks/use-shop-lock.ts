@@ -75,7 +75,14 @@ export function useShopLock(options: {
     let cancelled = false;
     // What the last sync knew, at once; then a fresh look. Not offline: a lock
     // saved hours ago would block shopping for as long as there is no signal.
-    if (isOnline() && readCache(qk.locks(homeId))) store(`${homeId}:${listId}`, lockFromSync(homeId, listId));
+    if (isOnline() && readCache(qk.locks(homeId))) {
+      const key = `${homeId}:${listId}`;
+      const known = lockFromSync(homeId, listId);
+      // Just after this render, not inside it.
+      queueMicrotask(() => {
+        if (!cancelled) store(key, known);
+      });
+    }
     void (async () => {
       await refresh();
       if (cancelled) return;

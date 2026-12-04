@@ -34,7 +34,7 @@ export function TripInvoiceCosts({
   /** The trip now has this invoice (a trip without one just got it). */
   onInvoice?: (receiptId: string) => void;
 }) {
-  const { t, isRTL } = useI18n();
+  const { t } = useI18n();
   const { colors, scheme } = useTheme();
   const { updateCosts, saveTripTotal, bought } = usePurchases();
   const [sheet, setSheet] = useState<Sheet | null>(null);

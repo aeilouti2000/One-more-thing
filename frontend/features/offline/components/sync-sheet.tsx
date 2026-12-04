@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { AppButton } from "@/components/ui/AppButton";
 import { AppText } from "@/components/ui/AppText";
@@ -47,6 +47,18 @@ export function SyncSheet() {
   const { colors, scheme } = useTheme();
   const { t } = useI18n();
   const [trying, setTrying] = useState(false);
+  // "5 min ago" is worked out from this clock, which runs while the sheet is open.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const timer = setInterval(tick, 30_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [sheetOpen]);
 
   const offline = state === "offline";
   const title = offline
@@ -65,7 +77,7 @@ export function SyncSheet() {
       : t("syncAllSavedBody");
 
   const ago = (entry: OutboxEntry) => {
-    const minutes = Math.floor((Date.now() - entry.at) / 60_000);
+    const minutes = Math.floor((now - entry.at) / 60_000);
     if (minutes < 1) return t("syncJustNow");
     if (minutes < 60) return t("syncMinutesAgo", { count: minutes });
     return t("syncHoursAgo", { count: Math.floor(minutes / 60) });

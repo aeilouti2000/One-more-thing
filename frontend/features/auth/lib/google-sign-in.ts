@@ -23,8 +23,8 @@ function load(): GoogleModule | null {
     return cached;
   }
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     cached =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       require("@react-native-google-signin/google-signin") as GoogleModule;
   } catch {
     cached = null;
