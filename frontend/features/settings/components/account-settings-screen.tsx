@@ -24,6 +24,7 @@ import {
 } from "@/features/settings/hooks/use-settings-chrome";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 const DANGER = "#E5484D";
 const WARN = "#F08C2E";
@@ -214,6 +215,7 @@ export default function AccountSettingsScreen() {
         {t("connectedAccounts")}
       </AppText>
       <View className="gap-3 overflow-hidden rounded-3xl bg-cove-paper px-4 py-4">
+        <WallpaperFrost radius={21} />
         <View className="flex-row items-center gap-3">
           <View
             className="h-11 w-11 items-center justify-center rounded-2xl"
@@ -272,6 +274,7 @@ export default function AccountSettingsScreen() {
         className="mt-6 active:opacity-70"
       >
         <View className="flex-row items-center gap-3 overflow-hidden rounded-3xl bg-cove-paper px-4 py-4">
+          <WallpaperFrost radius={21} />
           <View
             className="h-11 w-11 items-center justify-center rounded-2xl"
             style={{ backgroundColor: withAlpha(DANGER, 0.1) }}

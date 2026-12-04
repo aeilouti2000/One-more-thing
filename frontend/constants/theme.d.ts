@@ -50,6 +50,8 @@ export function getColors(
  * are see-through "rgba()" values, not hex.
  */
 export function getGlassColors(accentHex?: string, frost?: GlassFrost): ThemeColors;
+/** The light or dark palette over the app wallpaper: see-through card layers with a light edge. */
+export function withWallpaperSurfaces(palette: ThemeColors, scheme: ThemeScheme): ThemeColors;
 /** The glass theme's page background: a style for a plain, absolutely filled View. */
 export function glassBackdropStyle(accentHex?: string): {
   backgroundColor: string;

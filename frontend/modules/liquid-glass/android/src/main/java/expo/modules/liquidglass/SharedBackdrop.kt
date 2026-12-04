@@ -219,6 +219,7 @@ private class PageCopy(private val root: View, private val target: LiquidGlassTa
   private var users = 0
   private var pageChanged = true
   private var lastContent: RenderNode? = null
+  private var lastVersion = -1
   private val matrix = Matrix()
   private val values = FloatArray(9)
   private val lastValues = FloatArray(9)
@@ -250,7 +251,22 @@ private class PageCopy(private val root: View, private val target: LiquidGlassTa
   fun prepare(): Boolean {
     val content = target.contentNode as? RenderNode ?: return false
     if (!target.isAttachedToWindow || root.width <= 0 || root.height <= 0) return false
-    watchPage()
+    if (target.still) {
+      // A still page (the wallpaper) changes only when it is recorded again;
+      // its window draws on every scroll, which says nothing about it.
+      unwatchPage()
+      if (target.contentVersion != lastVersion) {
+        pageChanged = true
+        // This runs before the frame is drawn, and the changed part is drawn
+        // (recorded) only in that frame: copy it again once it has been.
+        if (!refreshPosted) {
+          refreshPosted = true
+          handler.postDelayed(refresh, STILL_SETTLE_MS)
+        }
+      }
+    } else {
+      watchPage()
+    }
 
     val nextWidth = ceil(root.width * SharedBackdrop.SCALE).toInt()
     val nextHeight = ceil(root.height * SharedBackdrop.SCALE).toInt()
@@ -281,6 +297,7 @@ private class PageCopy(private val root: View, private val target: LiquidGlassTa
       }
       values.copyInto(lastValues)
       lastContent = content
+      lastVersion = target.contentVersion
       pageChanged = false
       version++
     }
@@ -319,6 +336,12 @@ private class PageCopy(private val root: View, private val target: LiquidGlassTa
 
   companion object {
     private const val REFRESH_MS = 150L
+    /**
+     * How long after a still page changed it is copied again. The handler
+     * already runs after the frame that records the change; this is a margin
+     * of a few frames for a picture that settles over more than one.
+     */
+    private const val STILL_SETTLE_MS = 50L
     private const val TAG = "LiquidGlass"
 
     private val pages = ArrayList<PageCopy>(1)

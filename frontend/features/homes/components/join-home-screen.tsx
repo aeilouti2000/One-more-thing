@@ -13,6 +13,7 @@ import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { useHousehold } from "@/features/homes/hooks/use-household";
 import { joinHome } from "@/features/homes/api/homes";
 import { useI18n } from "@/providers/LanguageProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 export default function JoinHomeScreen() {
   const { t } = useI18n();
@@ -63,6 +64,7 @@ export default function JoinHomeScreen() {
         <View className="gap-6">
           <InviteCodeField value={code} onChange={setCode} onSubmit={() => void onSubmit()} />
           <View className="rounded-3xl bg-cove-paper p-5">
+            <WallpaperFrost radius={21} />
             <AppText className="text-base leading-6 text-cove-muted">
               {t("joinHomeHint")}
             </AppText>

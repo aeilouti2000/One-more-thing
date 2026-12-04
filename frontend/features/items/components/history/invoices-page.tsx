@@ -14,6 +14,7 @@ import { FilterChip } from "@/features/items/components/history/purchases-page";
 import { ReceiptCard } from "@/features/items/components/history/receipt-card";
 import { formatMoney } from "@/features/items/utils/currency";
 import { useI18n } from "@/providers/LanguageProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 export type InvoicesRow =
   | { type: "summary"; key: string; trips: number; total: number }
@@ -168,6 +169,7 @@ function TripsSummary({ trips, total, currency }: { trips: number; total: number
   const shown = useCountUp(total);
   return (
     <View className="mb-3 flex-row items-end justify-between rounded-3xl bg-cove-paper p-3.5">
+      <WallpaperFrost radius={21} />
       <View className="min-w-0 flex-1">
         <AppText className="text-xs text-cove-muted">{t("historyTripsThisMonth", { count: trips })}</AppText>
         <AppText className="text-[27px] font-bold tracking-tight text-cove-ink" style={{ fontVariant: ["tabular-nums"] }}>

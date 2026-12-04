@@ -10,6 +10,7 @@ import { formatMoney } from "@/features/items/utils/currency";
 import { useCategoryLabel } from "@/features/items/providers/categories-provider";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 import { useTheme } from "@/providers/ThemeProvider";
 import type { Purchase } from "@/features/items/types/purchase";
 import { ItemPhotoThumb, itemPhotoUri } from "./item-photo";
@@ -59,7 +60,7 @@ export function PurchaseRow({
   const { t } = useI18n();
   const { household } = useHousehold();
   const categoryLabel = useCategoryLabel(purchase.category);
-  const { colors, glass, scheme } = useTheme();
+  const { colors, scheme, seeThrough: seeThroughTheme } = useTheme();
   const motionOff = useMotionOff();
   const photoUri = itemPhotoUri(purchase, "thumb");
   const showsStepper = !selected && Boolean(onChangeQuantity) && purchase.status === "needed";
@@ -108,10 +109,13 @@ export function PurchaseRow({
     borderBottomRightRadius: CARD_RADIUS,
   };
 
-  const surface = glass && lifted ? colors.overlay : selected ? colors.mist : colors.paper;
-  // A glass row is one see-through layer: the layer below paints it, and it
-  // casts no shadow (the shadow would show through it).
-  const seeThrough = glass && !lifted;
+  // A lifted row is drawn outside the wallpaper's layer, so it cannot frost
+  // it: see-through it would show the list through it. Solid instead.
+  const surface = seeThroughTheme && lifted ? colors.overlay : selected ? colors.mist : colors.paper;
+  // A glass row (or one over the wallpaper) is one see-through layer: the
+  // layer below paints it, and it casts no shadow (the shadow would show
+  // through it).
+  const seeThrough = seeThroughTheme && !lifted;
 
   return (
     <View
@@ -134,6 +138,7 @@ export function PurchaseRow({
           backgroundColor: surface,
         }}
       >
+      <WallpaperFrost radius={CARD_RADIUS} selected={selected} />
       <Pressable
         onPress={onPress}
         onLongPress={onLongPress}

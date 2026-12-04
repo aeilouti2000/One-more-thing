@@ -1,4 +1,5 @@
 import { caretColors, caretGap , preserveSpaces } from "@/constants/text";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -117,11 +118,17 @@ export function AuthFrame({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={[styles.scroll, framePad]}
             >
-              <View style={cardStyle}>{children}</View>
+              <View style={cardStyle}>
+                <WallpaperFrost radius={16} />
+                {children}
+              </View>
             </ScrollView>
           ) : (
             <View style={[styles.scroll, styles.flex, framePad]}>
-              <View style={[cardStyle, styles.cardFill]}>{children}</View>
+              <View style={[cardStyle, styles.cardFill]}>
+                <WallpaperFrost radius={16} />
+                {children}
+              </View>
             </View>
           )}
         </KeyboardAvoidingView>

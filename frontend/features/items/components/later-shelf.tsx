@@ -10,6 +10,7 @@ import { formatLaterDay } from "@/features/items/utils/later-dates";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 type LaterShelfProps = {
   /** Parked items of the list on screen, soonest to return first. */
@@ -79,6 +80,7 @@ export const LaterShelf = memo(function LaterShelf({
                 className="flex-row items-center gap-3 rounded-3xl bg-cove-paper py-3.5 ps-[18px] pe-3"
                 style={{ opacity: 0.92 }}
               >
+                <WallpaperFrost radius={21} />
                 <View className="min-w-0 flex-1">
                   <AppText numberOfLines={1} className="text-base font-semibold text-cove-ink">
                     {item.name}

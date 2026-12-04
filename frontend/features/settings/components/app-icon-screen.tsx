@@ -19,6 +19,7 @@ import {
 } from "@/lib/app-icon";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 const DARK_ICON = require("@/assets/images/icon.png");
 const LIGHT_ICON = require("@/assets/images/ios-icon-light.png");
@@ -109,6 +110,7 @@ function IconOption({
       className="flex-row items-center gap-3 rounded-3xl bg-cove-paper px-4 py-3.5 active:opacity-80"
       style={{ borderWidth: 2, borderColor: selected ? colors.accentText : "transparent" }}
     >
+      <WallpaperFrost radius={21} />
       <IconPreview choice={choice} />
       <View className="min-w-0 flex-1">
         <AppText className="text-base font-semibold text-cove-ink">{title}</AppText>

@@ -9,6 +9,7 @@ import { cardLift, GLASS_CARD_EDGE_WIDTH, withAlpha } from "@/constants/theme";
 import { shareNeededText } from "@/features/items/utils/share-list";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 type InviteCodeCardProps = {
   code: string;
@@ -18,7 +19,7 @@ type InviteCodeCardProps = {
 
 export function InviteCodeCard({ code, homeName, onCopied }: InviteCodeCardProps) {
   const { t, isRTL } = useI18n();
-  const { colors, glass, scheme } = useTheme();
+  const { colors, glass, seeThrough, scheme } = useTheme();
   const dark = scheme === "dark";
   const peopleTile = useIconTileColors(
     "people-outline",
@@ -51,8 +52,9 @@ export function InviteCodeCard({ code, homeName, onCopied }: InviteCodeCardProps
       className="overflow-hidden rounded-3xl bg-cove-paper px-5 py-5"
       // Flat like the other cards on the Home page: no shadow. In Glass it
       // gets the same see-through edge they have.
-      style={glass ? cardLift(true, 0) : undefined}
+      style={seeThrough ? cardLift(true, 0) : undefined}
     >
+      <WallpaperFrost radius={21} />
       <View
         className="flex-row items-center gap-3"
       >

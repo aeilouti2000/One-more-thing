@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 import { Pressable, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
@@ -28,7 +29,8 @@ export function PartnerCard({
   const initial = member.name.charAt(0).toUpperCase();
 
   return (
-    <View className={plain ? "flex-row items-center gap-3" : "flex-row items-center gap-3 rounded-2xl bg-cove-paper px-4 py-4"}>
+    <View className={plain ? "flex-row items-center gap-3" : "flex-row items-center gap-3 overflow-hidden rounded-2xl bg-cove-paper px-4 py-4"}>
+      {plain ? null : <WallpaperFrost radius={14} />}
       <View className={`h-12 w-12 items-center justify-center rounded-full ${plain ? "bg-cove-paper" : "bg-cove-mist"}`}>
         <AppText className="text-lg font-semibold text-cove-ink">{initial}</AppText>
       </View>

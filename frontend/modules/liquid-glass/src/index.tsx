@@ -101,7 +101,14 @@ export type LiquidGlassProps = ViewProps &
     ref?: Ref<ViewHandle>;
   };
 
-type TargetProps = ViewProps & { ref?: Ref<ViewHandle> };
+type TargetProps = ViewProps & {
+  /**
+   * A page that stays put and rarely changes (the wallpaper). Glass that
+   * blurs it shares one blurred copy, made again only when it changes.
+   */
+  still?: boolean;
+  ref?: Ref<ViewHandle>;
+};
 
 const NativeGlass: ComponentType<LiquidGlassProps> | null = liquidGlassAvailable
   ? requireNativeView<LiquidGlassProps>("LiquidGlass", "LiquidGlassView")

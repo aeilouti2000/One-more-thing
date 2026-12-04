@@ -50,6 +50,7 @@ import { useTheme } from "@/providers/ThemeProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
 import type { TranslationKey } from "@/constants/i18n";
 import type { PurchaseCategory } from "@/features/items/types/purchase";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 const intervalKeys: Record<PinInterval, TranslationKey> = {
   0: "intervalOnce",
@@ -74,7 +75,7 @@ function PinsBody() {
   const { household } = useHousehold();
   const { t, locale, isRTL } = useI18n();
   const { categories } = useCategories();
-  const { colors, glass, scheme, shadow } = useTheme();
+  const { colors, seeThrough, scheme, shadow } = useTheme();
   const motionOff = useMotionOff();
   const showBack = useSettingsShowBack({ nested: true });
   const tabBarInset = useSettingsTabBarInset();
@@ -530,9 +531,10 @@ function PinsBody() {
                   shadowOpacity: scheme === "dark" ? 0.28 : 0.08,
                   shadowRadius: 10,
                   shadowOffset: { width: 0, height: 4 },
-                  ...cardLift(glass, 2),
+                  ...cardLift(seeThrough, 2),
                 }}
               >
+                <WallpaperFrost radius={21} />
                 <View className="flex-row items-center gap-3">
                   <MaterialCommunityIcons name="pin" size={18} color={colors.accentText} />
                   <View className="min-w-0 flex-1 gap-1.5">

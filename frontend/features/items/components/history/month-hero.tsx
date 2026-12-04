@@ -10,6 +10,7 @@ import { COUNT_UP_MS, useCountUp } from "@/features/items/components/history/his
 import { useI18n } from "@/providers/LanguageProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -58,7 +59,7 @@ export function MonthHero({
   onSearch: () => void;
 }) {
   const { t, isRTL } = useI18n();
-  const { colors, glass, scheme } = useTheme();
+  const { colors, seeThrough, scheme } = useTheme();
   const shownTotal = useCountUp(total ?? 0);
   const showRing = costsEnabled && budget !== null && budget > 0;
   const used = showRing && total !== null ? Math.min(100, Math.round((total / (budget as number)) * 100)) : 0;
@@ -81,9 +82,10 @@ export function MonthHero({
         shadowOpacity: scheme === "dark" ? 0.22 : 0.06,
         shadowRadius: 10,
         shadowOffset: { width: 0, height: 2 },
-        ...cardLift(glass, 1),
+        ...cardLift(seeThrough, 1),
       }}
     >
+      <WallpaperFrost radius={21} />
       {showRing ? <SpendRing percent={archived ? 0 : used} label={archived ? "—" : `${used}%`} /> : null}
       <View className="min-w-0 flex-1">
         <View className="flex-row items-center justify-between">

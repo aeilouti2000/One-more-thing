@@ -1,4 +1,5 @@
 import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 import { productLines, useProducts } from "@/features/sync/products";
 import { qk, readCache } from "@/features/offline/query-client";
 import { lockFromSync } from "@/features/items/hooks/use-shop-lock";
@@ -1535,7 +1536,8 @@ function TripBody() {
       ) : null}
 
       {tipVisible && activeItems.length > 0 ? (
-        <View className="mb-4 flex-row items-center gap-3 rounded-3xl bg-cove-mist px-4 py-3">
+        <View className="mb-4 flex-row items-center gap-3 overflow-hidden rounded-3xl bg-cove-mist px-4 py-3">
+          <WallpaperFrost radius={21} />
           <Ionicons name="hand-left-outline" size={18} color={colors.accentText} />
           <AppText className="min-w-0 flex-1 text-sm text-cove-ink">{t("tripHoldTip")}</AppText>
           <Pressable
@@ -1985,6 +1987,7 @@ function TripCheckRow({
                 ...(colors.edge ? { borderWidth: 1, borderColor: colors.edge } : null),
               }}
             >
+              <WallpaperFrost radius={24} />
               <View
                 style={{
                   width: CHECK_SIZE,
@@ -2167,9 +2170,10 @@ function TripSummaryCard({
         {stats.map((stat) => (
           <View
             key={stat.label}
-            className="rounded-2xl bg-cove-mist px-4 py-3"
+            className="overflow-hidden rounded-2xl bg-cove-mist px-4 py-3"
             style={{ flexBasis: "47%", flexGrow: 1 }}
           >
+            <WallpaperFrost radius={14} />
             <AppText className="text-lg font-semibold text-cove-ink">{stat.value}</AppText>
             <AppText className="text-sm text-cove-muted">{stat.label}</AppText>
           </View>
@@ -2207,9 +2211,10 @@ function UndoToast({
   const motionOff = useMotionOff();
   const dark = scheme === "dark";
   const surface = dark ? colors.overlay : colors.ink;
-  const text = dark ? colors.ink : colors.paper;
+  // White, not paper: with a wallpaper the light paper colour is see-through.
+  const text = dark ? colors.ink : colors.white;
   // In light mode the bar is dark blue, so the accent blue would vanish on it.
-  const action = dark ? colors.accentText : colors.paper;
+  const action = dark ? colors.accentText : colors.white;
   return (
     <View
       pointerEvents="box-none"

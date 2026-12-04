@@ -9,6 +9,7 @@ import { withAlpha } from "@/constants/theme";
 import { PartnerCard } from "@/features/homes/components/partner-card";
 import type { HomeSummary, HouseholdMember } from "@/features/homes/types/household";
 import { useI18n } from "@/providers/LanguageProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 import { useTheme } from "@/providers/ThemeProvider";
 
 type HomeCardProps = {
@@ -94,6 +95,7 @@ export function HomeCard({
       className={detail ? "glass-edge rounded-3xl px-4 py-4" : "px-4 py-3.5"}
       style={detail ? { backgroundColor: colors.paper } : undefined}
     >
+      {detail ? <WallpaperFrost radius={21} /> : null}
       {/* Header: tap anywhere to expand */}
       <Pressable
         onPress={detail ? undefined : onToggle}

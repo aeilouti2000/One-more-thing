@@ -43,6 +43,7 @@ import { useWideLayout } from "@/hooks/use-wide-layout";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import type { HomeSummary, HouseholdMember } from "@/features/homes/types/household";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 type HomeView = "hub" | "homes" | "add";
 
@@ -386,6 +387,7 @@ export default function HomeScreen({ view = "hub" }: { view?: HomeView } = {}) {
       </View>
 
       <View className="gap-5 rounded-3xl bg-cove-paper p-5">
+        <WallpaperFrost radius={21} />
         <View className="items-center gap-3 pt-1">
           <View
             className="h-16 w-16 items-center justify-center rounded-3xl"
@@ -561,6 +563,7 @@ export default function HomeScreen({ view = "hub" }: { view?: HomeView } = {}) {
                       : "transparent",
                   }}
                 >
+                  <WallpaperFrost radius={21} />
                   <HomeCard {...homeCardProps(home, expandedId === home.id)} />
                 </View>
               );
@@ -810,6 +813,7 @@ function HubLink({
       accessibilityState={{ disabled: blocked }}
       className="flex-row items-center gap-3 overflow-hidden rounded-3xl bg-cove-paper px-4 py-4 active:opacity-80"
     >
+      <WallpaperFrost radius={21} />
       <View
         className="min-w-0 flex-1 flex-row items-center gap-3"
         style={blocked ? { opacity: 0.4 } : undefined}
@@ -868,6 +872,7 @@ function CurrentHomeCard({
         borderColor: withAlpha(colors.accentText, dark ? 0.35 : 0.25),
       }}
     >
+      <WallpaperFrost radius={21} />
       <View className="flex-row items-center gap-3">
         <View
           className="h-12 w-12 items-center justify-center rounded-2xl"

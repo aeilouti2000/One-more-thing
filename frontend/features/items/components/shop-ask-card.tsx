@@ -9,6 +9,7 @@ import type { ShopAsk, ShopAskReply } from "@/features/items/api/shop-asks";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 type ShopAskCardProps = {
   ask: ShopAsk;
@@ -38,6 +39,7 @@ export function ShopAskCard({ ask, busy, error, onAdd, onReply }: ShopAskCardPro
       layout={motionOff ? undefined : LinearTransition.duration(200)}
       className="mb-3 rounded-3xl bg-cove-paper px-4 py-3.5"
     >
+      <WallpaperFrost radius={21} />
       <View className="flex-row items-center gap-3">
         <View className="h-11 w-11 items-center justify-center rounded-full bg-cove-mist">
           <Ionicons name="chatbubbles-outline" size={21} color={colors.accentText} />

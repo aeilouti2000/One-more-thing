@@ -7,12 +7,14 @@ import {
   liquidGlassAvailable,
   useGlassTargetTag,
 } from "@/modules/liquid-glass/src";
+import { WallpaperPicture } from "@/components/ui/Wallpaper";
 import { useTheme } from "@/providers/ThemeProvider";
 
 /**
  * The glass theme's page background: the theme colour at the top of the page,
  * fading to near black at the bottom. Put it first inside a page's root so
- * everything else draws over it. Renders nothing in the light and dark themes.
+ * everything else draws over it. Renders nothing in the light and dark themes,
+ * unless the app wallpaper is on: then it is the wallpaper, in every theme.
  *
  * Every page paints its own: pages in a stack sit on top of each other, so
  * one shared background behind see-through pages would show the page below.
@@ -24,7 +26,7 @@ import { useTheme } from "@/providers/ThemeProvider";
  * this background through themselves (see BackdropGlassScope).
  */
 export function GlassBackdrop({ onGlassTag }: { onGlassTag?: (tag: number | null) => void }) {
-  const { accent, glass } = useTheme();
+  const { accent, glass, wallpaper } = useTheme();
   const target = useRef<ViewHandle>(null);
   const asTarget = glass && liquidGlassAvailable && onGlassTag !== undefined;
   const tag = useGlassTargetTag(asTarget ? target : null);
@@ -33,8 +35,10 @@ export function GlassBackdrop({ onGlassTag }: { onGlassTag?: (tag: number | null
     onGlassTag?.(asTarget ? tag : null);
   }, [asTarget, onGlassTag, tag]);
 
-  if (!glass) return null;
-  const fade = (
+  if (!glass && !wallpaper) return null;
+  const fade = wallpaper ? (
+    <WallpaperPicture />
+  ) : (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, glassBackdropStyle(accent)]} />
   );
   if (!asTarget) return fade;

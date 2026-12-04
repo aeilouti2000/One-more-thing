@@ -28,6 +28,7 @@ class LiquidGlassModule : Module() {
 
     View(LiquidGlassTargetView::class) {
       Name("LiquidGlassTargetView")
+      Prop("still") { view: LiquidGlassTargetView, value: Boolean? -> view.still = value ?: false }
     }
 
     View(LiquidGlassView::class) {

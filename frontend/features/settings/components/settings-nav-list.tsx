@@ -14,6 +14,7 @@ import { useWideLayout } from "@/hooks/use-wide-layout";
 import { readUpdateState, subscribeUpdateState } from "@/lib/app-release";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 type NavId = "account" | "home-settings" | "preferences" | "permissions" | "about";
 
@@ -75,6 +76,7 @@ function NavRow({
           : colors.paper,
       }}
     >
+      <WallpaperFrost radius={21} />
       <SettingsCardIcon icon={icon} colors={colors} />
       <SettingsCardCopy title={title} body={summary} bodyLines={1} />
       <Ionicons
@@ -106,6 +108,7 @@ function ProfileCard({ selected }: { selected: boolean }) {
         backgroundColor: selected ? withAlpha(colors.accentText, 0.12) : colors.paper,
       }}
     >
+      <WallpaperFrost radius={21} />
       <View
         className="h-14 w-14 items-center justify-center rounded-full"
         style={{ backgroundColor: colors.accent }}
