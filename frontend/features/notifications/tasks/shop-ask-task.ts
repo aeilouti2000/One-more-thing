@@ -34,6 +34,8 @@ function taskManager(): TaskManagerModule | null {
   if (Platform.OS !== "android" || isRunningInExpoGo()) return null;
   if (!requireOptionalNativeModule("ExpoTaskManager")) return null;
   try {
+    // Optional: only builds with the native module have it (checked above).
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require("expo-task-manager") as TaskManagerModule;
   } catch {
     return null;

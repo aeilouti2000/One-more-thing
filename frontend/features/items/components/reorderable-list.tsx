@@ -234,6 +234,8 @@ export function ReorderableList({
       }),
     );
     setRows(items);
+    // Only new items lay the rows out again (setRows is a plain function).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
   // The drag maths needs the new rows and positions as soon as rows change.

@@ -27,7 +27,6 @@ import { useTheme } from "@/providers/ThemeProvider";
 
 const DANGER = "#E5484D";
 const WARN = "#F08C2E";
-// eslint-disable-next-line @typescript-eslint/no-require-imports
 const GOOGLE_G = require("../../../assets/images/google-g.png");
 
 /** Account hub: each row opens its own page, like the other settings. */

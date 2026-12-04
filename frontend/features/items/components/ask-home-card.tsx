@@ -41,9 +41,14 @@ export function AskHomeCard({ ask, asking, error, onAsk }: AskHomeCardProps) {
   const askId = ask?.id ?? null;
   useEffect(() => {
     if (!askId) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
+    const tick = () => setNow(Date.now());
+    // A new question: the clock catches up at once (just after this render).
+    const first = setTimeout(tick, 0);
+    const timer = setInterval(tick, 30_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, [askId]);
 
   const icon = (

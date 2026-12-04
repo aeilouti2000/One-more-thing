@@ -5,9 +5,9 @@ import { qk, queryClient, readCache } from "@/features/offline/query-client";
 import { monthOfWindowStart, withOlderMonths } from "@/features/sync/apply";
 import { monthsToForget } from "@/features/sync/saved-months";
 import type { SyncState } from "@/features/sync/types";
+import { api } from "@/lib/api";
 
 export { withOlderMonths };
-import { api } from "@/lib/api";
 
 /** "YYYY-MM" of the first month the phone holds itself (last month). */
 export function windowMonth(homeId: string) {
