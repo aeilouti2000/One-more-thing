@@ -174,6 +174,31 @@ Same request as 2.9.4, for the work done on the S24 test copy after it; the firs
 - APK 2.9.5 (versionCode 53, EAS build `53f7a09f`, from `c6b3889`): https://expo.dev/artifacts/eas/yISGjKAQzHwtwieTch1Q4iRbMYa8bKssy5IX977NZ38.apk. Copy in `~/Projects/One-more-thing-archive/apk/`.
 - Render: `APP_LATEST_VERSION=2.9.5` and `APP_DOWNLOAD_URL` set to the new APK; `APP_MIN_VERSION` stays 2.6.0 (offered, not forced).
 
+## Release 2.9.7 (2026-12-04)
+
+Owner's request: strict test of the codebase, fix what is found, one branch per big feature and one for the small ones, merge into `development` and `main`, build the APK, deploy the server and turn on the update prompt.
+
+**Before committing**
+
+- Three independent reviews (native Kotlin, wallpaper, Glass split). Native: no bugs, comments corrected. Fixed: trip rows, trip tip and stats, sign-in card, trip invoice and partner card showed the wallpaper sharp (now frosted); a dragged row turned into a see-through grey slab over a wallpaper; the photo copy could report failure after a successful copy and delete the shown photo first; a kept photo lost after a backup restore left the settings pointing at nothing (found again or dropped at start); TalkBack could not use the wallpaper sliders and read every thumbnail as "not checked"; two quick taps could open the photo picker twice; the slider ignored Animations Off; the white "+" was hard to see on light glass; lens buttons on a page with no wallpaper became dark or white discs (now only floating surfaces and wallpaper pages get lenses: `FloatingGlass`); the flat tab bar pill reached iPhone and older Android (now only phones with the Liquid glass switch); the migration saved the theme before the other settings.
+- `npm run lint` linted only a few folders (`features/`, `lib/`, `providers/` never ran): now `expo lint . --max-warnings 0`; the 20 problems it found are fixed (React Compiler bail-outs, a missing effect dependency, dead values).
+- Checked on a throwaway Android 15 emulator: theme picker without Glass, the new switch and Frost, light glass sheets, Dark with the Theme color wallpaper, Liquid glass off (flat pill, wallpaper and switch hidden). The emulator itself segfaults on some blur screens with software graphics (`swiftshader_indirect`); `swangle_indirect` worked.
+- Checks on every commit: app type-check, lint with zero warnings, tests (226 → 233); server type-check and 163 unit tests; CI green on all five branches (database tests included).
+
+**Branches** (stacked on `main` `362bb30`, merged into `development` with one merge commit each)
+
+- `fix/small-improvements-2026-12-04`: flat tab bar pill with Liquid glass off, lint on every folder and its fixes.
+- `feature/app-wallpaper`: app wallpaper with frosted cards; native `still` target (needs the APK).
+- `feature/glass-theme-split`: Glass theme split into the "Glass sheets and menus" switch and the "Theme color" wallpaper (Android only; iPhone and web keep the theme); one-time move for phones with Glass saved.
+- Release prep `3581def` (version 2.9.7, versionCode 55, What's new 1–7). `main` = `development`, pushed.
+
+**Release**
+
+- Render deploy `dep-dc9cg33m8hqs738vka90` (`3581def`, no server changes), live.
+- APK 2.9.7 (versionCode 55, EAS build `2c9e93e1`, from `3581def`): https://expo.dev/artifacts/eas/bxFNl3SbFSCUG4MfStlZa2iaJxdtI5In0mV8g2LLOvE.apk. Copy in `~/Projects/One-more-thing-archive/apk/`. Live API URL in the bundle, no localhost; the three wallpaper pictures are in it.
+- Render: `APP_LATEST_VERSION=2.9.7` and `APP_DOWNLOAD_URL` set (deploy `dep-dc9e783m8hqs739494lg`); `/api/app/release` confirms. `APP_MIN_VERSION` stays 2.6.0 (offered, not forced).
+- Not done: 5 Expo packages one patch behind (expo-doctor). Not run on a real phone after the review fixes (the S24 was off the network).
+
 ## Release 2.9.6 (2026-12-03)
 
 Owner's request: strict test of the codebase, fix what is found, one branch per big feature and one for the small ones, merge into `development` and `main`, build the APK, deploy the server and turn on the update prompt.
