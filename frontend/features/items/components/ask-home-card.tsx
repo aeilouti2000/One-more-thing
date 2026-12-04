@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { ToastMessage } from "@/components/ui/ToastMessage";
 import { firstName } from "@/features/items/api/shop-locks";
@@ -33,7 +33,7 @@ type AskHomeCardProps = {
 export function AskHomeCard({ ask, asking, error, onAsk }: AskHomeCardProps) {
   const { t, isRTL } = useI18n();
   const { colors, glass, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const motionOff = useMotionOff();
   const { offline } = useNeedsInternet();
   const [open, setOpen] = useState<boolean | null>(null);

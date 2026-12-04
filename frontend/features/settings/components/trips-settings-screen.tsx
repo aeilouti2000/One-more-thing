@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { ToastMessage } from "@/components/ui/ToastMessage";
 import { Screen } from "@/components/ui/Screen";
@@ -31,7 +31,7 @@ export default function TripsSettingsScreen() {
   const { user } = useAuth();
   const { household, adoptHome } = useHousehold();
   const { colors } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const { t } = useI18n();
   const showBack = useSettingsShowBack({ nested: true });
   const tabBarInset = useSettingsTabBarInset();

@@ -1,6 +1,6 @@
 import { useHousehold } from "@/features/homes/hooks/use-household";
 import { productLines, useProducts } from "@/features/sync/products";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { InlinePane, useReverseRows } from "@/components/ui/InlinePane";
 import { caretColors, caretGap } from "@/constants/text";
 import { usePurchasesData } from "@/features/items/hooks/use-purchases";
@@ -442,7 +442,7 @@ function ReceiptSummary({
   const { t, isRTL } = useI18n();
   const reverseRows = useReverseRows();
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   let placed = 0;
   for (const item of items) {
     const parsed = parseCostInput(values[item.id] ?? "");
@@ -558,7 +558,7 @@ function CostSheetBody({
   const { t, isRTL } = useI18n();
   const reverseRows = useReverseRows();
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const sheet = useFormSheet();
   const single = items.length === 1;
 

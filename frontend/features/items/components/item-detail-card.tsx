@@ -1,4 +1,4 @@
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { InlinePane } from "@/components/ui/InlinePane";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Ionicons } from "@expo/vector-icons";
@@ -791,7 +791,7 @@ function HistoryEditForm({
 }) {
   const { t, locale, isRTL } = useI18n();
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const dark = scheme === "dark";
   const parsedQuantity = parseQuantity(quantity);
   const parsedCost = parseCostInput(costText);
@@ -936,7 +936,7 @@ function HistoryItemCard({
 }) {
   const { t, locale, isRTL } = useI18n();
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const categoryLabel = useCategoryLabel(purchase.category);
   const quantityLabel = purchase.unit
     ? `${purchase.quantity} ${purchase.unit}`

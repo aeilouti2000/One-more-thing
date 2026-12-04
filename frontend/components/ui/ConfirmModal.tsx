@@ -8,7 +8,7 @@ import {
   FloatedCardHeader,
 } from "@/components/ui/FloatedCard";
 import { FormMessage } from "@/components/ui/FormMessage";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { withAlpha } from "@/constants/theme";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -48,7 +48,7 @@ export function ConfirmModal({
   const { isRTL } = useI18n();
   const danger = scheme === "dark" ? "#F07178" : "#C2414A";
   // Glass theme: lens buttons, red in the confirm, the theme colour in an alert's OK.
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
 
   return (
     <BottomSheet visible={visible} onClose={onCancel} locked={loading}>

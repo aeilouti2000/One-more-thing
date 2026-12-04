@@ -400,6 +400,7 @@ const en = {
   wallpaperEmber: "Ember",
   wallpaperLagoon: "Lagoon",
   wallpaperDusk: "Dusk",
+  wallpaperTheme: "Theme color",
   wallpaperPhoto: "Your photo",
   wallpaperChoosePhoto: "Photo",
   wallpaperPhotoFailed: "Couldn't use that photo. Try another one.",
@@ -416,7 +417,11 @@ const en = {
   glassFrostBody: "How see-through cards and buttons are.",
   liquidGlass: "Liquid glass",
   liquidGlassBody:
-    "The tab bar and the page header show what is behind them, like real glass. In the Glass theme, so do sheets, menus and floating bars.",
+    "The tab bar and the page header show what is behind them, like real glass.",
+  glassSheets: "Glass sheets and menus",
+  glassSheetsBody:
+    "Sheets, menus and floating bars show the page behind them, blurred. May make the app a little heavier.",
+  glassSheetsFrostBody: "How see-through sheets, menus and floating bars are.",
   glassFrostClear: "Clear",
   glassFrostFrosted: "Frosted",
   glassFrostMilky: "Milky",
@@ -1558,6 +1563,7 @@ const ar: { [K in keyof typeof en]: string } = {
   wallpaperEmber: "جمر",
   wallpaperLagoon: "بحيرة",
   wallpaperDusk: "غسق",
+  wallpaperTheme: "لون المظهر",
   wallpaperPhoto: "صورتك",
   wallpaperChoosePhoto: "صورة",
   wallpaperPhotoFailed: "تعذّر استخدام هذه الصورة. جرّب صورة أخرى.",
@@ -1574,7 +1580,11 @@ const ar: { [K in keyof typeof en]: string } = {
   glassFrostBody: "مدى شفافية البطاقات والأزرار.",
   liquidGlass: "الزجاج السائل",
   liquidGlassBody:
-    "شريط التبويب ورأس الصفحة يُظهران ما خلفهما كالزجاج الحقيقي. وفي المظهر الزجاجي تفعل ذلك أيضًا النوافذ السفلية والقوائم والأشرطة العائمة.",
+    "شريط التبويب ورأس الصفحة يُظهران ما خلفهما كالزجاج الحقيقي.",
+  glassSheets: "نوافذ وقوائم زجاجية",
+  glassSheetsBody:
+    "النوافذ السفلية والقوائم والأشرطة العائمة تُظهر الصفحة خلفها مموّهة. قد يجعل التطبيق أثقل قليلًا.",
+  glassSheetsFrostBody: "مدى شفافية النوافذ السفلية والقوائم والأشرطة العائمة.",
   glassFrostClear: "شفاف",
   glassFrostFrosted: "مُضبَّب",
   glassFrostMilky: "حليبي",

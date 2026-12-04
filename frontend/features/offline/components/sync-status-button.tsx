@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import Animated, { ZoomIn, ZoomOut } from "react-native-reanimated";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { headerActionStyle, iconSize } from "@/constants/theme";
 import { openSyncSheet, useSyncStatus } from "@/features/offline/sync-status";
@@ -25,7 +25,7 @@ export function SyncStatusButton() {
   const { colors, scheme } = useTheme();
   const { t } = useI18n();
   const motionOff = useMotionOff();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   if (state === "hidden") return null;
 
   const chip = headerActionStyle(scheme, colors);

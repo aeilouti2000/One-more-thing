@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, View } from "react-native";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import {
@@ -28,7 +28,7 @@ export function ReceiptSourceModal({
 }: ReceiptSourceModalProps) {
   const { t, isRTL } = useI18n();
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
 
   return (
     <BottomSheet visible={visible} onClose={onClose} locked={reading}>

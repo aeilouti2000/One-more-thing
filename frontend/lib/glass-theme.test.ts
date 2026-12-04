@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isGlassThemeOffered, themeInUse } from "./glass-theme";
+import { glassThemeMove, isGlassThemeOffered, isGlassThemeRetired, themeInUse } from "./glass-theme";
 
 test("Glass is offered on Android 15 and newer with real glass", () => {
   assert.equal(isGlassThemeOffered("android", 35, true), true);
@@ -25,5 +25,26 @@ test("a saved Glass shows as Dark only where Glass is not offered", () => {
   for (const saved of ["system", "light", "dark"] as const) {
     assert.equal(themeInUse(saved, false), saved);
     assert.equal(themeInUse(saved, true), saved);
+  }
+});
+
+test("Glass is retired only on Android phones that offered it", () => {
+  assert.equal(isGlassThemeRetired("android", true), true);
+  assert.equal(isGlassThemeRetired("android", false), false);
+  assert.equal(isGlassThemeRetired("ios", true), false);
+  assert.equal(isGlassThemeRetired("web", true), false);
+});
+
+test("a saved Glass moves to Dark with glass sheets and the theme glow", () => {
+  assert.deepEqual(glassThemeMove("glass", true, false), {
+    preference: "dark",
+    glassSheets: true,
+    themeWallpaper: true,
+  });
+  // A wallpaper the person already chose stays.
+  assert.equal(glassThemeMove("glass", true, true)?.themeWallpaper, false);
+  assert.equal(glassThemeMove("glass", false, false), null);
+  for (const saved of ["system", "light", "dark"] as const) {
+    assert.equal(glassThemeMove(saved, true, false), null);
   }
 });

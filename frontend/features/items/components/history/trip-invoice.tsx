@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { WallpaperFrost } from "@/components/ui/Wallpaper";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import { GlassLens, GlassRim, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, GlassRim, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { HomeIcon } from "@/components/ui/HomeIcon";
@@ -60,7 +60,7 @@ export function InvoiceView({
 }) {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const boughtOn = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
     month: "short",
     day: "numeric",

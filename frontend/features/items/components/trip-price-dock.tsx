@@ -15,7 +15,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { FloatingGlass, GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { GlassFill } from "@/components/ui/BlurBackdrop";
 import { appFont, scaleFontSize, singleLineInput } from "@/constants/font";
@@ -203,119 +203,121 @@ export function TripDockCard({
     };
   });
   return (
-    <Animated.View
-      pointerEvents="box-none"
-      style={[
-        { position: "absolute", top: 0, left: spacing.screen, right: spacing.screen, zIndex: 20 },
-        cardStyle,
-      ]}
-    >
-      <View
-        ref={dockRef}
-        collapsable={false}
-        style={{
-          overflow: "hidden",
-          borderRadius: 24,
-          borderWidth: CARD_BORDER,
-          borderColor: withAlpha(dark ? colors.muted : colors.accentText, dark ? 0.22 : 0.18),
-          // Same recipe as the tab bar: a tinted sheet over the blurred page.
-          backgroundColor: withAlpha(dark ? colors.deep : colors.mist, dark ? 0.55 : 0.72),
-        }}
+    <FloatingGlass>
+      <Animated.View
+        pointerEvents="box-none"
+        style={[
+          { position: "absolute", top: 0, left: spacing.screen, right: spacing.screen, zIndex: 20 },
+          cardStyle,
+        ]}
       >
-        <GlassFill soft screenBlur radius={24} />
-        <View style={{ padding: CARD_PAD }}>
-          <View
-            collapsable={false}
-            onLayout={(event) => setBaseHeight(event.nativeEvent.layout.height)}
-            accessible
-            accessibilityLabel={[
-              t("tripProgress", { done, total }),
-              soFar !== null ? t("tripEstimate", { amount: formatMoney(soFar, currency) }) : null,
-              whole ? `${t("tripWhole")} ${whole}` : null,
-              budgetLabel ? `${budgetLabel} ${budgetAmount}` : null,
-              showForecast ? unpriced : null,
-            ]
-              .filter(Boolean)
-              .join(", ")}
-          >
-            <AppText className="text-base font-semibold text-cove-ink">
-              {t("tripProgress", { done, total })}
-            </AppText>
-            {estimate ? (
-              <View ref={estimateRef} collapsable={false} className="mt-1 flex-row">
-                <Animated.View style={pulseStyle}>
-                  <AppText className="text-sm text-cove-muted">{estimate}</AppText>
-                </Animated.View>
+        <View
+          ref={dockRef}
+          collapsable={false}
+          style={{
+            overflow: "hidden",
+            borderRadius: 24,
+            borderWidth: CARD_BORDER,
+            borderColor: withAlpha(dark ? colors.muted : colors.accentText, dark ? 0.22 : 0.18),
+            // Same recipe as the tab bar: a tinted sheet over the blurred page.
+            backgroundColor: withAlpha(dark ? colors.deep : colors.mist, dark ? 0.55 : 0.72),
+          }}
+        >
+          <GlassFill soft screenBlur radius={24} />
+          <View style={{ padding: CARD_PAD }}>
+            <View
+              collapsable={false}
+              onLayout={(event) => setBaseHeight(event.nativeEvent.layout.height)}
+              accessible
+              accessibilityLabel={[
+                t("tripProgress", { done, total }),
+                soFar !== null ? t("tripEstimate", { amount: formatMoney(soFar, currency) }) : null,
+                whole ? `${t("tripWhole")} ${whole}` : null,
+                budgetLabel ? `${budgetLabel} ${budgetAmount}` : null,
+                showForecast ? unpriced : null,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+            >
+              <AppText className="text-base font-semibold text-cove-ink">
+                {t("tripProgress", { done, total })}
+              </AppText>
+              {estimate ? (
+                <View ref={estimateRef} collapsable={false} className="mt-1 flex-row">
+                  <Animated.View style={pulseStyle}>
+                    <AppText className="text-sm text-cove-muted">{estimate}</AppText>
+                  </Animated.View>
+                </View>
+              ) : null}
+              <View
+                className="mt-3 h-2 overflow-hidden rounded-full"
+                style={{ backgroundColor: withAlpha(colors.accentText, dark ? 0.22 : 0.18) }}
+              >
+                <Animated.View
+                  style={[
+                    { height: "100%", borderRadius: 999, backgroundColor: colors.accent },
+                    fillStyle,
+                  ]}
+                />
+              </View>
+            </View>
+
+            {showForecast ? (
+              <View>
+                <View
+                  collapsable={false}
+                  onLayout={(event) => setForecastHeight(event.nativeEvent.layout.height)}
+                  className="gap-1.5 pt-3"
+                >
+                  {whole ? (
+                    <View className="flex-row items-baseline justify-between gap-3">
+                      <AppText className="min-w-0 flex-1 text-sm text-cove-muted">
+                        {t("tripWhole")}
+                      </AppText>
+                      <AppText className="text-base font-semibold text-cove-ink">{whole}</AppText>
+                    </View>
+                  ) : null}
+                  {budgetLabel ? (
+                    <View className="flex-row items-baseline justify-between gap-3">
+                      <AppText
+                        className={`min-w-0 flex-1 text-sm ${budget?.tone === "over" ? "font-semibold" : ""}`}
+                        style={{
+                          color: budget?.tone === "over" ? (budgetColor ?? colors.muted) : colors.muted,
+                        }}
+                      >
+                        {budgetLabel}
+                      </AppText>
+                      <AppText
+                        className="text-base font-semibold"
+                        style={{ color: budgetColor ?? colors.ink }}
+                      >
+                        {budgetAmount}
+                      </AppText>
+                    </View>
+                  ) : null}
+                  {unpriced ? <AppText className="text-xs text-cove-muted">{unpriced}</AppText> : null}
+                </View>
               </View>
             ) : null}
+
             <View
-              className="mt-3 h-2 overflow-hidden rounded-full"
-              style={{ backgroundColor: withAlpha(colors.accentText, dark ? 0.22 : 0.18) }}
+              collapsable={false}
+              onLayout={(event) => setPendingHeight(event.nativeEvent.layout.height)}
             >
-              <Animated.View
-                style={[
-                  { height: "100%", borderRadius: 999, backgroundColor: colors.accent },
-                  fillStyle,
-                ]}
+              <PendingPrices
+                pending={pending}
+                open={pendingOpen}
+                currency={currency}
+                onToggle={onTogglePending}
+                onSave={onSavePrice}
+                onSkip={onSkipPrice}
+                onPutBack={onPutBack}
               />
             </View>
           </View>
-
-          {showForecast ? (
-            <View>
-              <View
-                collapsable={false}
-                onLayout={(event) => setForecastHeight(event.nativeEvent.layout.height)}
-                className="gap-1.5 pt-3"
-              >
-                {whole ? (
-                  <View className="flex-row items-baseline justify-between gap-3">
-                    <AppText className="min-w-0 flex-1 text-sm text-cove-muted">
-                      {t("tripWhole")}
-                    </AppText>
-                    <AppText className="text-base font-semibold text-cove-ink">{whole}</AppText>
-                  </View>
-                ) : null}
-                {budgetLabel ? (
-                  <View className="flex-row items-baseline justify-between gap-3">
-                    <AppText
-                      className={`min-w-0 flex-1 text-sm ${budget?.tone === "over" ? "font-semibold" : ""}`}
-                      style={{
-                        color: budget?.tone === "over" ? (budgetColor ?? colors.muted) : colors.muted,
-                      }}
-                    >
-                      {budgetLabel}
-                    </AppText>
-                    <AppText
-                      className="text-base font-semibold"
-                      style={{ color: budgetColor ?? colors.ink }}
-                    >
-                      {budgetAmount}
-                    </AppText>
-                  </View>
-                ) : null}
-                {unpriced ? <AppText className="text-xs text-cove-muted">{unpriced}</AppText> : null}
-              </View>
-            </View>
-          ) : null}
-
-          <View
-            collapsable={false}
-            onLayout={(event) => setPendingHeight(event.nativeEvent.layout.height)}
-          >
-            <PendingPrices
-              pending={pending}
-              open={pendingOpen}
-              currency={currency}
-              onToggle={onTogglePending}
-              onSave={onSavePrice}
-              onSkip={onSkipPrice}
-              onPutBack={onPutBack}
-            />
-          </View>
         </View>
-      </View>
-    </Animated.View>
+      </Animated.View>
+    </FloatingGlass>
   );
 }
 
@@ -403,7 +405,7 @@ function PriceLine({
 }) {
   const { t, isRTL } = useI18n();
   const { colors, glass, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const motionOff = useMotionOff();
   const { scale } = useFontScale();
   const dark = scheme === "dark";

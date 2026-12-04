@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { FormMessage } from "@/components/ui/FormMessage";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { getCategoryLabel } from "@/constants/categories";
 import { HomeIcon } from "@/components/ui/HomeIcon";
 import { type TranslationKey } from "@/constants/i18n";
@@ -170,7 +170,7 @@ export function ItemSheetForm(props: ItemSheetFormProps) {
   const textAlign = isRTL ? "right" : "left";
   const chipBg = dark ? withAlpha(colors.white, 0.07) : withAlpha("#12141A", 0.05);
   const subtle = dark ? withAlpha(colors.white, 0.14) : withAlpha("#12141A", 0.14);
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
 
   function step(delta: number) {
     const current = parseDecimal(quantity);
@@ -605,7 +605,7 @@ export function ItemSheetToggle({
   onChange: (value: boolean) => void;
 }) {
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const dark = scheme === "dark";
   return (
     <Pressable
@@ -650,7 +650,7 @@ const MONTH_DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
 function MonthDayPicker({ value, onChange }: { value: number; onChange: (day: number) => void }) {
   const { colors, scheme } = useTheme();
   const { t } = useI18n();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const dark = scheme === "dark";
   return (
     <View

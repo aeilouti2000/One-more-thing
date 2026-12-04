@@ -28,7 +28,7 @@ import { useTheme } from "@/providers/ThemeProvider";
 export function GlassBackdrop({ onGlassTag }: { onGlassTag?: (tag: number | null) => void }) {
   const { accent, glass, wallpaper } = useTheme();
   const target = useRef<ViewHandle>(null);
-  const asTarget = glass && liquidGlassAvailable && onGlassTag !== undefined;
+  const asTarget = (glass || wallpaper) && liquidGlassAvailable && onGlassTag !== undefined;
   const tag = useGlassTargetTag(asTarget ? target : null);
 
   useEffect(() => {

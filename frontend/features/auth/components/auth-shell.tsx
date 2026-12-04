@@ -36,7 +36,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { BackdropGlassScope } from "@/components/ui/TabBlurTarget";
 import { AppLogo } from "@/components/ui/AppLogo";
 import { AppText } from "@/components/ui/AppText";
@@ -446,7 +446,7 @@ function ToolButton({
   color: string;
   onPress: () => void;
 }) {
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   return (
     <Pressable
       accessibilityRole="button"

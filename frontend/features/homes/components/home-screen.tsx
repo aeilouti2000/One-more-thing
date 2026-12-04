@@ -18,7 +18,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { ToastMessage } from "@/components/ui/ToastMessage";
-import { GlassLens, GlassRim, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, GlassRim, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { Screen } from "@/components/ui/Screen";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
@@ -57,7 +57,7 @@ export default function HomeScreen({ view = "hub" }: { view?: HomeView } = {}) {
   const { household, homes, isLoading, error, refresh, adoptHome } = useHousehold();
   const { t, isRTL } = useI18n();
   const { colors, glass, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const wide = useWideLayout();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [widePane, setWidePane] = useState<"home" | "add">("home");

@@ -1,4 +1,4 @@
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { WallpaperFrost } from "@/components/ui/Wallpaper";
 import { productLines, useProducts } from "@/features/sync/products";
 import { qk, readCache } from "@/features/offline/query-client";
@@ -166,7 +166,7 @@ function TripBody() {
   const { categories } = useCategories();
   const { colors, scheme } = useTheme();
   // Glass theme with liquid glass: buttons are clear lenses (see GlassLens).
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const headerAction = lens
     ? { backgroundColor: "transparent", color: colors.ink }
     : headerActionStyle(scheme, colors);
@@ -2115,7 +2115,7 @@ function HoldOption({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   return (
     <Pressable
       onPress={onPress}

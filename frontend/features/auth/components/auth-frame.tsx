@@ -18,7 +18,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { BackdropGlassScope } from "@/components/ui/TabBlurTarget";
 import { AppLogo } from "@/components/ui/AppLogo";
 import { AppText } from "@/components/ui/AppText";
@@ -313,7 +313,7 @@ export function AuthButton({
   const { colors } = useTheme();
   const { isRTL } = useI18n();
   // Glass theme: glass with the theme colour in it, like the app's other main buttons.
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const isDisabled = disabled || loading;
   const { h, s, l } = hexToHsl(colors.accent);
   const start = hslToHex(h, Math.min(s, 86), Math.min(l + 8, 68));

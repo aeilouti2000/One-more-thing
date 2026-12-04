@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Dimensions, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { DialogGlass, FrostedFill } from "@/components/ui/BlurBackdrop";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { FloatingGlass, GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { HomeIcon } from "@/components/ui/HomeIcon";
 import { singleLineInput } from "@/constants/font";
@@ -45,7 +45,7 @@ export function CategoryFilter({
 }: CategoryFilterProps) {
   const { t, isRTL } = useI18n();
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const motionOff = useMotionOff();
   const { categories, addCategory, removeCategory } = useCategories();
   const triggerRef = useRef<ViewHandle>(null);
@@ -195,123 +195,125 @@ export function CategoryFilter({
         </Pressable>
       )}
 
-      <Modal
-        visible={open}
-        transparent
-        animationType={motionOff ? "none" : "fade"}
-        statusBarTranslucent
-        onRequestClose={onClose}
-      >
-        <View className="flex-1" style={{ direction: isRTL ? "rtl" : "ltr" }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("close")}
-            onPress={onClose}
-            style={{
-              position: "absolute",
-              top: 0,
-              right: 0,
-              bottom: 0,
-              left: 0,
-              backgroundColor: "rgba(0, 0, 0, 0.2)",
-            }}
-          />
-          <View
-            style={[
-              floatedCardStyle(scheme, colors),
-              {
+      <FloatingGlass>
+        <Modal
+          visible={open}
+          transparent
+          animationType={motionOff ? "none" : "fade"}
+          statusBarTranslucent
+          onRequestClose={onClose}
+        >
+          <View className="flex-1" style={{ direction: isRTL ? "rtl" : "ltr" }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("close")}
+              onPress={onClose}
+              style={{
                 position: "absolute",
-                top: frame.top,
-                left: frame.left,
-                width: frame.width,
-                maxHeight: frame.maxHeight,
-                borderRadius: 16,
-                padding: 6,
-              },
-            ]}
-          >
-            <DialogGlass style={{ borderRadius: 16 }} radius={16} />
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              bounces={false}
-              style={{ flexGrow: 0 }}
-              contentContainerStyle={{ gap: 2 }}
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                backgroundColor: "rgba(0, 0, 0, 0.2)",
+              }}
+            />
+            <View
+              style={[
+                floatedCardStyle(scheme, colors),
+                {
+                  position: "absolute",
+                  top: frame.top,
+                  left: frame.left,
+                  width: frame.width,
+                  maxHeight: frame.maxHeight,
+                  borderRadius: 16,
+                  padding: 6,
+                },
+              ]}
             >
-              {includeAll ? (
-                <CategoryOption
-                  label={t("all")}
-                  selected={value === "all"}
-                  onPress={() => choose("all")}
-                />
-              ) : null}
-              {ordered.map((item) => (
-                <CategoryOption
-                  key={item.id}
-                  iconId={item.id}
-                  label={item.builtin ? undefined : item.name ?? item.id}
-                  category={item.builtin ? item.id : undefined}
-                  selected={selectable && value === item.id}
-                  onPress={selectable ? () => choose(item.id) : undefined}
-                  onDelete={
-                    manage && item.id !== "other" ? () => void remove(item.id) : undefined
-                  }
-                />
-              ))}
-            </ScrollView>
-
-            {manage ? <View className="gap-2.5 px-4 pb-4 pt-3">
-                <FormMessage message={error} />
-                <View
-                  className="flex-row items-center gap-2 rounded-2xl border px-2 py-1.5"
-                  style={fieldStyle}
-                >
-                  <View
-                    className="h-8 w-8 items-center justify-center rounded-xl"
-                    style={{
-                      backgroundColor: withAlpha(colors.accentText, dark ? 0.16 : 0.1),
-                    }}
-                  >
-                    <Ionicons name="grid-outline" size={15} color={colors.accentText} />
-                  </View>
-                  <TextInput
-                    maxLength={40}
-                    value={draft}
-                    onChangeText={setDraft}
-                    placeholder={caretGap(t("newCategoryPlaceholder"))}
-                    {...caretColors(colors.accentText)}
-                    placeholderTextColor={
-                      dark ? withAlpha(colors.muted, 0.55) : colors.line
-                    }
-                    textAlign={isRTL ? "right" : "left"}
-                    textAlignVertical="center"
-                    allowFontScaling={false}
-                    onSubmitEditing={() => void add()}
-                    style={[singleLineInput, { color: colors.ink, flex: 1, minWidth: 0 }]}
-                    className="h-10 px-1"
+              <DialogGlass style={{ borderRadius: 16 }} radius={16} />
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                bounces={false}
+                style={{ flexGrow: 0 }}
+                contentContainerStyle={{ gap: 2 }}
+              >
+                {includeAll ? (
+                  <CategoryOption
+                    label={t("all")}
+                    selected={value === "all"}
+                    onPress={() => choose("all")}
                   />
-                  <Pressable
-                    onPress={() => void add()}
-                    disabled={!canAdd}
-                    accessibilityRole="button"
-                    accessibilityLabel={t("addCategory")}
-                    className="h-10 w-10 items-center justify-center rounded-xl"
-                    style={{
-                      backgroundColor: lens ? "transparent" : canAdd ? colors.accent : colors.mist,
-                      opacity: canAdd ? 1 : 0.55,
-                    }}
+                ) : null}
+                {ordered.map((item) => (
+                  <CategoryOption
+                    key={item.id}
+                    iconId={item.id}
+                    label={item.builtin ? undefined : item.name ?? item.id}
+                    category={item.builtin ? item.id : undefined}
+                    selected={selectable && value === item.id}
+                    onPress={selectable ? () => choose(item.id) : undefined}
+                    onDelete={
+                      manage && item.id !== "other" ? () => void remove(item.id) : undefined
+                    }
+                  />
+                ))}
+              </ScrollView>
+
+              {manage ? <View className="gap-2.5 px-4 pb-4 pt-3">
+                  <FormMessage message={error} />
+                  <View
+                    className="flex-row items-center gap-2 rounded-2xl border px-2 py-1.5"
+                    style={fieldStyle}
                   >
-                    <GlassLens radius={12} tone={canAdd ? "accent" : "clear"} />
-                    <Ionicons
-                      name="add"
-                      size={22}
-                      color={canAdd ? (lens ? colors.ink : colors.onAccent) : colors.muted}
+                    <View
+                      className="h-8 w-8 items-center justify-center rounded-xl"
+                      style={{
+                        backgroundColor: withAlpha(colors.accentText, dark ? 0.16 : 0.1),
+                      }}
+                    >
+                      <Ionicons name="grid-outline" size={15} color={colors.accentText} />
+                    </View>
+                    <TextInput
+                      maxLength={40}
+                      value={draft}
+                      onChangeText={setDraft}
+                      placeholder={caretGap(t("newCategoryPlaceholder"))}
+                      {...caretColors(colors.accentText)}
+                      placeholderTextColor={
+                        dark ? withAlpha(colors.muted, 0.55) : colors.line
+                      }
+                      textAlign={isRTL ? "right" : "left"}
+                      textAlignVertical="center"
+                      allowFontScaling={false}
+                      onSubmitEditing={() => void add()}
+                      style={[singleLineInput, { color: colors.ink, flex: 1, minWidth: 0 }]}
+                      className="h-10 px-1"
                     />
-                  </Pressable>
-                </View>
-              </View> : null}
+                    <Pressable
+                      onPress={() => void add()}
+                      disabled={!canAdd}
+                      accessibilityRole="button"
+                      accessibilityLabel={t("addCategory")}
+                      className="h-10 w-10 items-center justify-center rounded-xl"
+                      style={{
+                        backgroundColor: lens ? "transparent" : canAdd ? colors.accent : colors.mist,
+                        opacity: canAdd ? 1 : 0.55,
+                      }}
+                    >
+                      <GlassLens radius={12} tone={canAdd ? "accent" : "clear"} />
+                      <Ionicons
+                        name="add"
+                        size={22}
+                        color={canAdd ? (lens ? colors.ink : colors.onAccent) : colors.muted}
+                      />
+                    </Pressable>
+                  </View>
+                </View> : null}
+            </View>
           </View>
-        </View>
-      </Modal>
+        </Modal>
+      </FloatingGlass>
     </>
   );
 }

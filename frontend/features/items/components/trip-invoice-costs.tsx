@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { ToastMessage } from "@/components/ui/ToastMessage";
 import { CostEntrySheet } from "@/features/items/components/cost-entry-sheet";
@@ -236,7 +236,7 @@ function ActionChip({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const labelColor = lens ? colors.ink : primary ? colors.onAccent : colors.ink;
   return (
     <Pressable

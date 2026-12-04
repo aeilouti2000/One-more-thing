@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, View } from "react-native";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { withAlpha } from "@/constants/theme";
 import type { HomeHistory } from "@/features/homes/types/household";
@@ -44,7 +44,7 @@ export function HistoryPeriodNotice({
 }) {
   const { t, locale } = useI18n();
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const periodLabel = useHistoryPeriodLabel();
   if (!history.pending) return null;
   const { months, from } = history.pending;

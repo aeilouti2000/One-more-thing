@@ -16,6 +16,8 @@ export const BUILTIN_WALLPAPERS: BuiltinWallpaper[] = ["ember", "lagoon", "dusk"
 
 export type WallpaperChoice =
   | { kind: "none" }
+  /** The theme colour fading to near black: what the Glass theme painted. */
+  | { kind: "theme" }
   | { kind: "builtin"; id: BuiltinWallpaper }
   | { kind: "photo"; uri: string };
 
@@ -63,6 +65,7 @@ function step(value: unknown, fallback: number): number {
 function parseChoice(value: unknown): WallpaperChoice {
   if (!value || typeof value !== "object") return { kind: "none" };
   const choice = value as { kind?: unknown; id?: unknown; uri?: unknown };
+  if (choice.kind === "theme") return { kind: "theme" };
   if (choice.kind === "builtin" && BUILTIN_WALLPAPERS.includes(choice.id as BuiltinWallpaper)) {
     return { kind: "builtin", id: choice.id as BuiltinWallpaper };
   }

@@ -47,6 +47,7 @@ export function useWallpaperSummary(): string {
   const { choice } = useWallpaperSettings();
   if (choice.kind === "builtin") return t(BUILTIN_LABELS[choice.id]);
   if (choice.kind === "photo") return t("wallpaperPhoto");
+  if (choice.kind === "theme") return t("wallpaperTheme");
   return t("wallpaperNone");
 }
 
@@ -139,6 +140,13 @@ export function WallpaperSettings() {
         >
           <NoneThumb />
         </Thumb>
+        <Thumb
+          label={t("wallpaperTheme")}
+          selected={settings.choice.kind === "theme"}
+          onPress={() => choose({ kind: "theme" })}
+        >
+          <GlowThumb />
+        </Thumb>
         {BUILTIN_WALLPAPERS.map((id) => (
           <Thumb
             key={id}
@@ -171,12 +179,15 @@ export function WallpaperSettings() {
 
       {on ? (
         <View className="gap-4">
-          <StepSlider
-            label={t("wallpaperBlur")}
-            value={settings.blur}
-            valueLabel={settings.blur === 0 ? t("wallpaperOff") : t(LEVEL_LABELS[settings.blur])}
-            onChange={(blur) => writeWallpaperSettings({ blur })}
-          />
+          {/* The colour glow is a smooth fade already: blurring it changes nothing. */}
+          {settings.choice.kind !== "theme" ? (
+            <StepSlider
+              label={t("wallpaperBlur")}
+              value={settings.blur}
+              valueLabel={settings.blur === 0 ? t("wallpaperOff") : t(LEVEL_LABELS[settings.blur])}
+              onChange={(blur) => writeWallpaperSettings({ blur })}
+            />
+          ) : null}
           <StepSlider
             label={t("wallpaperShade")}
             value={settings.shade}
@@ -256,6 +267,12 @@ function Thumb({
       </AppText>
     </Pressable>
   );
+}
+
+/** "Theme color": the theme colour fading to near black. */
+function GlowThumb() {
+  const { accent } = useTheme();
+  return <View style={[{ flex: 1 }, glassBackdropStyle(accent)]} />;
 }
 
 /** "None": the page as it is without a wallpaper. */

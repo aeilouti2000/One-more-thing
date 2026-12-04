@@ -23,7 +23,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { AppText } from "@/components/ui/AppText";
 import { GlassFill } from "@/components/ui/BlurBackdrop";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { FloatingGlass, GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { useSetTabBarCenter } from "@/components/ui/TabBarVisibility";
 import { firstName } from "@/features/items/api/shop-locks";
 import { withAlpha } from "@/constants/theme";
@@ -189,8 +189,9 @@ function ItemsFabCluster({
   onToggle: () => void;
   onClose: () => void;
 }) {
-  const { colors } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const { colors, scheme } = useTheme();
+  // The cluster floats over the page (its FloatingGlass wraps what it returns).
+  const lens = useGlassSurfaces(true);
   const { t } = useI18n();
   const motionOff = useMotionOff();
 
@@ -346,143 +347,150 @@ function ItemsFabCluster({
   }
 
   return (
-    <View pointerEvents="box-none" style={styles.cluster}>
-      {menuMounted ? (
-        <View pointerEvents={open ? "box-none" : "none"} style={styles.menu}>
-          <MiniAction
-            progress={menu}
-            index={2}
-            icon="cart"
-            label={shopLabel}
-            badge={shopLocked || shopCount === 0 ? null : shopCount}
-            disabled={shopDisabled}
-            muted={shopLocked}
-            onPress={() => run(onShop)}
-          />
-          <MiniAction
-            progress={menu}
-            index={1}
-            icon="pin"
-            label={t("pin")}
-            onPress={() => run(onPins)}
-          />
-          <MiniAction
-            progress={menu}
-            index={0}
-            icon="card-multiple-outline"
-            label={t("setsTitle")}
-            onPress={() => run(onSets)}
-          />
-        </View>
-      ) : null}
-
-      {hint ? (
-        <View pointerEvents="none" style={styles.hintWrap}>
-          <Animated.View
-            entering={motionOff ? undefined : FadeIn.duration(260)}
-            style={styles.hintInner}
-          >
-            <View style={[styles.hintBubble, { backgroundColor: colors.accent }]}>
-              <AppText className="text-sm font-semibold" style={{ color: colors.onAccent }}>
-                {t("fabSwipeHint")}
-              </AppText>
-            </View>
-            <View style={[styles.hintCaret, { borderTopColor: colors.accentText }]} />
-            <View style={styles.hintGhosts}>
-              <GhostPill icon="cart" label={t("shop")} />
-              <GhostPill icon="pin" label={t("pin")} />
-              <GhostPill icon="card-multiple-outline" label={t("setsTitle")} />
-            </View>
-          </Animated.View>
-        </View>
-      ) : null}
-
-      <Pressable
-        onPress={onToggle}
-        accessibilityRole="button"
-        accessibilityLabel={open ? t("close") : t("moreActions")}
-        accessibilityState={{ expanded: open }}
-        hitSlop={{ top: 6, bottom: 2 }}
-        className="active:opacity-60"
-        style={styles.arrowRow}
-      >
-        <Animated.View style={[arrowStyle, arrowFadeStyle]}>
-          <Ionicons
-            name="chevron-up"
-            size={22}
-            color={colors.ink}
-            style={styles.arrowGlyph}
-          />
-        </Animated.View>
-        {shopCountVisible ? (
-          // Sits exactly where the arrow is, shown briefly on visit.
-          <Animated.View pointerEvents="none" style={[styles.countSlot, countStyle]}>
-            <View
-              style={[
-                styles.countChip,
-                { borderColor: withAlpha(colors.accentText, 0.7), backgroundColor: colors.overlay },
-              ]}
-            >
-              <Animated.View
-                pointerEvents="none"
-                style={[styles.countPulse, { borderColor: colors.accentText }, pulseStyle]}
-              />
-              <MaterialCommunityIcons name="cart" size={13} color={colors.accentText} />
-              <AppText className="text-xs font-bold" style={{ color: colors.ink }}>
-                {shopCount > 99 ? "99+" : shopCount}
-              </AppText>
-            </View>
-          </Animated.View>
-        ) : null}
-      </Pressable>
-
-      <GestureDetector gesture={swipe}>
-      <Pressable
-        onPress={() => {
-          onDismissHint();
-          run(onAdd);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={t("addItemDetails")}
-        accessibilityHint={t("moreActions")}
-        className="active:opacity-85"
-        style={styles.fabRing}
-      >
-        {lens ? (
-          // Glass theme: a lens like the nav pill while it moves, with a
-          // little of the theme colour left in it so it still reads as "add",
-          // and the same border all the way round, like the bar it sits in.
-          <View className="items-center justify-center" style={[styles.fab, styles.fabLens]}>
-            <GlassLens evenRim tint={withAlpha(colors.accent, 0.28)} />
-            <Ionicons name="add" size={30} color={colors.onAccent} />
-          </View>
-        ) : (
-          <View
-            className="items-center justify-center overflow-hidden"
-            style={[styles.fab, { backgroundColor: colors.accent }]}
-          >
-            <LinearGradient
-              colors={[withAlpha("#ffffff", 0.3), withAlpha("#ffffff", 0)]}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 0.75 }}
-              style={StyleSheet.absoluteFill}
+    <FloatingGlass>
+      <View pointerEvents="box-none" style={styles.cluster}>
+        {menuMounted ? (
+          <View pointerEvents={open ? "box-none" : "none"} style={styles.menu}>
+            <MiniAction
+              progress={menu}
+              index={2}
+              icon="cart"
+              label={shopLabel}
+              badge={shopLocked || shopCount === 0 ? null : shopCount}
+              disabled={shopDisabled}
+              muted={shopLocked}
+              onPress={() => run(onShop)}
             />
-            <Ionicons name="add" size={30} color={colors.onAccent} />
+            <MiniAction
+              progress={menu}
+              index={1}
+              icon="pin"
+              label={t("pin")}
+              onPress={() => run(onPins)}
+            />
+            <MiniAction
+              progress={menu}
+              index={0}
+              icon="card-multiple-outline"
+              label={t("setsTitle")}
+              onPress={() => run(onSets)}
+            />
           </View>
-        )}
+        ) : null}
+
         {hint ? (
-          <Animated.View pointerEvents="none" style={[styles.hand, handStyle]}>
-            <MaterialCommunityIcons
-              name="gesture-swipe-up"
-              size={34}
-              color="#FFFFFF"
-              style={styles.handGlyph}
+          <View pointerEvents="none" style={styles.hintWrap}>
+            <Animated.View
+              entering={motionOff ? undefined : FadeIn.duration(260)}
+              style={styles.hintInner}
+            >
+              <View style={[styles.hintBubble, { backgroundColor: colors.accent }]}>
+                <AppText className="text-sm font-semibold" style={{ color: colors.onAccent }}>
+                  {t("fabSwipeHint")}
+                </AppText>
+              </View>
+              <View style={[styles.hintCaret, { borderTopColor: colors.accentText }]} />
+              <View style={styles.hintGhosts}>
+                <GhostPill icon="cart" label={t("shop")} />
+                <GhostPill icon="pin" label={t("pin")} />
+                <GhostPill icon="card-multiple-outline" label={t("setsTitle")} />
+              </View>
+            </Animated.View>
+          </View>
+        ) : null}
+
+        <Pressable
+          onPress={onToggle}
+          accessibilityRole="button"
+          accessibilityLabel={open ? t("close") : t("moreActions")}
+          accessibilityState={{ expanded: open }}
+          hitSlop={{ top: 6, bottom: 2 }}
+          className="active:opacity-60"
+          style={styles.arrowRow}
+        >
+          <Animated.View style={[arrowStyle, arrowFadeStyle]}>
+            <Ionicons
+              name="chevron-up"
+              size={22}
+              color={colors.ink}
+              style={styles.arrowGlyph}
             />
           </Animated.View>
-        ) : null}
-      </Pressable>
-      </GestureDetector>
-    </View>
+          {shopCountVisible ? (
+            // Sits exactly where the arrow is, shown briefly on visit.
+            <Animated.View pointerEvents="none" style={[styles.countSlot, countStyle]}>
+              <View
+                style={[
+                  styles.countChip,
+                  { borderColor: withAlpha(colors.accentText, 0.7), backgroundColor: colors.overlay },
+                ]}
+              >
+                <Animated.View
+                  pointerEvents="none"
+                  style={[styles.countPulse, { borderColor: colors.accentText }, pulseStyle]}
+                />
+                <MaterialCommunityIcons name="cart" size={13} color={colors.accentText} />
+                <AppText className="text-xs font-bold" style={{ color: colors.ink }}>
+                  {shopCount > 99 ? "99+" : shopCount}
+                </AppText>
+              </View>
+            </Animated.View>
+          ) : null}
+        </Pressable>
+
+        <GestureDetector gesture={swipe}>
+        <Pressable
+          onPress={() => {
+            onDismissHint();
+            run(onAdd);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t("addItemDetails")}
+          accessibilityHint={t("moreActions")}
+          className="active:opacity-85"
+          style={styles.fabRing}
+        >
+          {lens ? (
+            // Glass theme: a lens like the nav pill while it moves, with a
+            // little of the theme colour left in it so it still reads as "add",
+            // and the same border all the way round, like the bar it sits in.
+            <View className="items-center justify-center" style={[styles.fab, styles.fabLens]}>
+              <GlassLens evenRim tint={withAlpha(colors.accent, 0.28)} />
+              {/* A light lens is pale: a white "+" would vanish on it. */}
+              <Ionicons
+                name="add"
+                size={30}
+                color={scheme === "dark" ? colors.onAccent : colors.accentText}
+              />
+            </View>
+          ) : (
+            <View
+              className="items-center justify-center overflow-hidden"
+              style={[styles.fab, { backgroundColor: colors.accent }]}
+            >
+              <LinearGradient
+                colors={[withAlpha("#ffffff", 0.3), withAlpha("#ffffff", 0)]}
+                start={{ x: 0.5, y: 0 }}
+                end={{ x: 0.5, y: 0.75 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <Ionicons name="add" size={30} color={colors.onAccent} />
+            </View>
+          )}
+          {hint ? (
+            <Animated.View pointerEvents="none" style={[styles.hand, handStyle]}>
+              <MaterialCommunityIcons
+                name="gesture-swipe-up"
+                size={34}
+                color="#FFFFFF"
+                style={styles.handGlyph}
+              />
+            </Animated.View>
+          ) : null}
+        </Pressable>
+        </GestureDetector>
+      </View>
+    </FloatingGlass>
   );
 }
 
@@ -538,7 +546,7 @@ function MiniAction({
   onPress: () => void;
 }) {
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const dark = scheme === "dark";
   const inactive = disabled || muted;
   // Each pill animates over its own slice of the shared timeline; higher

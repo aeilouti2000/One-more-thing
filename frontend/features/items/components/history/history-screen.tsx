@@ -1,4 +1,4 @@
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { useSyncStatus } from "@/features/offline/sync-status";
 import { isOnline, useOnline } from "@/features/offline/network";
 import { Ionicons } from "@expo/vector-icons";
@@ -97,7 +97,7 @@ export default function HistoryScreen() {
   const { t, locale, isRTL } = useI18n();
   const { colors, scheme } = useTheme();
   // Glass theme with liquid glass: buttons are lenses (see GlassLens).
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const wide = useWideLayout();
   const homeId = household?.id ?? null;
   const costsEnabled = household?.costsEnabled === true;

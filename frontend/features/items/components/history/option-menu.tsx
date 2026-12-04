@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Dimensions, Modal, Pressable, ScrollView, View } from "react-native";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { FloatingGlass, GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { BlurBackdrop, DialogGlass, GlassFill } from "@/components/ui/BlurBackdrop";
 import { floatedCardStyle, iconSize } from "@/constants/theme";
@@ -30,80 +30,82 @@ export function OptionMenu({
 }) {
   const { colors, scheme, shadow } = useTheme();
   // Glass theme: the chosen option sits in a lens, like the list menu's.
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const motionOff = useMotionOff();
   const frame = menuFrame(anchor, isRTL);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType={motionOff ? "none" : "fade"}
-      statusBarTranslucent
-      onRequestClose={onClose}
-    >
-      <View className="flex-1">
-        <BlurBackdrop onPress={onClose} />
-        <View
-          className="absolute"
-          style={{
-            top: frame.top,
-            left: frame.left,
-            width: frame.width,
-            borderRadius: 16,
-            shadowColor: shadow.color,
-            shadowOffset: { width: 0, height: 8 },
-            shadowOpacity: 0.16,
-            shadowRadius: 16,
-            elevation: 8,
-          }}
-        >
+    <FloatingGlass>
+      <Modal
+        visible={visible}
+        transparent
+        animationType={motionOff ? "none" : "fade"}
+        statusBarTranslucent
+        onRequestClose={onClose}
+      >
+        <View className="flex-1">
+          <BlurBackdrop onPress={onClose} />
           <View
-            className="overflow-hidden rounded-2xl"
-            style={[floatedCardStyle(scheme, colors), { maxHeight: frame.maxHeight }]}
+            className="absolute"
+            style={{
+              top: frame.top,
+              left: frame.left,
+              width: frame.width,
+              borderRadius: 16,
+              shadowColor: shadow.color,
+              shadowOffset: { width: 0, height: 8 },
+              shadowOpacity: 0.16,
+              shadowRadius: 16,
+              elevation: 8,
+            }}
           >
-            <GlassFill soft neutral />
-            <DialogGlass radius={16} />
-            <ScrollView
-              bounces={false}
-              style={{ flexGrow: 0, maxHeight: frame.maxHeight }}
-              contentContainerStyle={{ gap: 4, padding: 8 }}
+            <View
+              className="overflow-hidden rounded-2xl"
+              style={[floatedCardStyle(scheme, colors), { maxHeight: frame.maxHeight }]}
             >
-            {options.map((option) => {
-              const selected = option.id === selectedId;
-              return (
-                <Pressable
-                  key={option.id}
-                  onPress={() => {
-                    onSelect(option.id);
-                    onClose();
-                  }}
-                  className="flex-row items-center justify-between rounded-2xl px-3 py-3 active:opacity-80"
-                  style={{ backgroundColor: selected && !lens ? colors.accent : "transparent" }}
-                >
-                  {selected ? <GlassLens radius={16} tone="accent" /> : null}
-                  <AppText
-                    numberOfLines={1}
-                    className="min-w-0 flex-1 text-sm font-medium"
-                    style={{ color: selected && !lens ? colors.onAccent : colors.ink }}
+              <GlassFill soft neutral />
+              <DialogGlass radius={16} />
+              <ScrollView
+                bounces={false}
+                style={{ flexGrow: 0, maxHeight: frame.maxHeight }}
+                contentContainerStyle={{ gap: 4, padding: 8 }}
+              >
+              {options.map((option) => {
+                const selected = option.id === selectedId;
+                return (
+                  <Pressable
+                    key={option.id}
+                    onPress={() => {
+                      onSelect(option.id);
+                      onClose();
+                    }}
+                    className="flex-row items-center justify-between rounded-2xl px-3 py-3 active:opacity-80"
+                    style={{ backgroundColor: selected && !lens ? colors.accent : "transparent" }}
                   >
-                    {option.label}
-                  </AppText>
-                  {selected ? (
-                    <Ionicons
-                      name="checkmark"
-                      size={iconSize.sm}
-                      color={lens ? colors.ink : colors.onAccent}
-                    />
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                    {selected ? <GlassLens radius={16} tone="accent" /> : null}
+                    <AppText
+                      numberOfLines={1}
+                      className="min-w-0 flex-1 text-sm font-medium"
+                      style={{ color: selected && !lens ? colors.onAccent : colors.ink }}
+                    >
+                      {option.label}
+                    </AppText>
+                    {selected ? (
+                      <Ionicons
+                        name="checkmark"
+                        size={iconSize.sm}
+                        color={lens ? colors.ink : colors.onAccent}
+                      />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            </View>
           </View>
         </View>
-      </View>
-    </Modal>
+      </Modal>
+    </FloatingGlass>
   );
 }
 
