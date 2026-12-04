@@ -21,7 +21,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { FloatingGlass, GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { GlassFill } from "@/components/ui/BlurBackdrop";
 import { getCategoryLabel } from "@/constants/categories";
@@ -252,76 +252,78 @@ export function SelectionBar({
   }
 
   return (
-    <View
-      style={{
-        shadowColor: shadow.color,
-        shadowOffset: shadow.offset,
-        shadowOpacity: dark ? 0.42 : 0.16,
-        shadowRadius: 24,
-        elevation: shadow.elevation,
-      }}
-    >
+    <FloatingGlass>
       <View
-        style={[
-          styles.shell,
-          {
-            borderColor: withAlpha(dark ? colors.muted : colors.accentText, 0.34),
-            backgroundColor: withAlpha(
-              dark ? colors.deep : colors.mist,
-              dark ? 0.55 : 0.72,
-            ),
-          },
-        ]}
+        style={{
+          shadowColor: shadow.color,
+          shadowOffset: shadow.offset,
+          shadowOpacity: dark ? 0.42 : 0.16,
+          shadowRadius: 24,
+          elevation: shadow.elevation,
+        }}
       >
-        <GlassFill soft screenBlur />
-        <View style={styles.body}>
-          {picker === "category" ? (
-            <ChoiceRow
-              busy={busyAction === "category"}
-              disabled={disabled}
-              onBack={() => setPicker(null)}
-            >
-              {orderedCategories.map((entry) => (
-                <Chip
-                  key={entry.id}
-                  compact
-                  label={
-                    entry.builtin
-                      ? getCategoryLabel(entry.id, locale)
-                      : (entry.name ?? entry.id)
-                  }
-                  selected={entry.id === category}
-                  onPress={() => choose(entry.id, category, onSetCategory)}
-                />
-              ))}
-            </ChoiceRow>
-          ) : picker === "unit" ? (
-            <ChoiceRow
-              busy={busyAction === "unit"}
-              disabled={disabled}
-              onBack={() => setPicker(null)}
-            >
-              {units.map((value) => (
-                <Chip
-                  key={value || "pcs"}
-                  compact
-                  label={unitLabel(value)}
-                  selected={value === unit}
-                  onPress={() => choose(value, unit, onSetUnit)}
-                />
-              ))}
-            </ChoiceRow>
-          ) : (
-            <ActionPager
-              page={page}
-              onChangePage={setPage}
-              disabled={disabled}
-              pages={[mainActions, moreActions]}
-            />
-          )}
+        <View
+          style={[
+            styles.shell,
+            {
+              borderColor: withAlpha(dark ? colors.muted : colors.accentText, 0.34),
+              backgroundColor: withAlpha(
+                dark ? colors.deep : colors.mist,
+                dark ? 0.55 : 0.72,
+              ),
+            },
+          ]}
+        >
+          <GlassFill soft screenBlur />
+          <View style={styles.body}>
+            {picker === "category" ? (
+              <ChoiceRow
+                busy={busyAction === "category"}
+                disabled={disabled}
+                onBack={() => setPicker(null)}
+              >
+                {orderedCategories.map((entry) => (
+                  <Chip
+                    key={entry.id}
+                    compact
+                    label={
+                      entry.builtin
+                        ? getCategoryLabel(entry.id, locale)
+                        : (entry.name ?? entry.id)
+                    }
+                    selected={entry.id === category}
+                    onPress={() => choose(entry.id, category, onSetCategory)}
+                  />
+                ))}
+              </ChoiceRow>
+            ) : picker === "unit" ? (
+              <ChoiceRow
+                busy={busyAction === "unit"}
+                disabled={disabled}
+                onBack={() => setPicker(null)}
+              >
+                {units.map((value) => (
+                  <Chip
+                    key={value || "pcs"}
+                    compact
+                    label={unitLabel(value)}
+                    selected={value === unit}
+                    onPress={() => choose(value, unit, onSetUnit)}
+                  />
+                ))}
+              </ChoiceRow>
+            ) : (
+              <ActionPager
+                page={page}
+                onChangePage={setPage}
+                disabled={disabled}
+                pages={[mainActions, moreActions]}
+              />
+            )}
+          </View>
         </View>
       </View>
-    </View>
+    </FloatingGlass>
   );
 }
 
@@ -515,7 +517,7 @@ function ChoiceRow({
   const { colors, scheme } = useTheme();
   const { t, isRTL } = useI18n();
   const motionOff = useMotionOff();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   return (
     <Animated.View
       entering={motionOff ? undefined : FadeIn.duration(180)}

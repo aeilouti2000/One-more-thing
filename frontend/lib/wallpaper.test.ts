@@ -33,6 +33,8 @@ test("saved choices come back as they were", () => {
   assert.deepEqual(parseWallpaperSettings(JSON.stringify(saved)), saved);
   const photo = { choice: { kind: "photo", uri: "file:///a.jpg" }, photo: "file:///a.jpg", blur: 3, shade: 0, frost: 4 };
   assert.deepEqual(parseWallpaperSettings(JSON.stringify(photo)), photo);
+  const glow = { choice: { kind: "theme" }, photo: null, blur: 0, shade: 2, frost: 2 };
+  assert.deepEqual(parseWallpaperSettings(JSON.stringify(glow)), glow);
 });
 
 test("every step has a value", () => {
@@ -47,4 +49,6 @@ test("choices compare by picture", () => {
   assert.ok(!sameChoice({ kind: "builtin", id: "ember" }, { kind: "builtin", id: "dusk" }));
   assert.ok(!sameChoice({ kind: "photo", uri: "a" }, { kind: "photo", uri: "b" }));
   assert.ok(!sameChoice({ kind: "none" }, { kind: "photo", uri: "a" }));
+  assert.ok(sameChoice({ kind: "theme" }, { kind: "theme" }));
+  assert.ok(!sameChoice({ kind: "theme" }, { kind: "none" }));
 });

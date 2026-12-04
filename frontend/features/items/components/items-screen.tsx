@@ -43,7 +43,7 @@ import { PurchaseRow } from "@/features/items/components/purchase-row";
 import { QuickAddBar } from "@/features/items/components/quick-add-bar";
 import { ReorderableList } from "@/features/items/components/reorderable-list";
 import { DialogGlass } from "@/components/ui/BlurBackdrop";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { FloatingGlass, GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ItemsFab } from "@/features/items/components/items-fab";
 import { ShopAskCard } from "@/features/items/components/shop-ask-card";
@@ -311,7 +311,7 @@ export default function ItemsScreen() {
     [listItems, products, purchases, searched],
   );
   // Glass theme with liquid glass: buttons are clear lenses (see GlassLens).
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const headerButton = lens
     ? { backgroundColor: "transparent", icon: colors.ink }
     : {
@@ -1787,177 +1787,179 @@ export default function ItemsScreen() {
           </View>
       </BottomSheet>
 
-      <Modal
-        visible={listMenuMounted}
-        transparent
-        animationType="none"
-        statusBarTranslucent
-        onRequestClose={closeListMenu}
-      >
-        <View className="flex-1" style={{ direction: isRTL ? "rtl" : "ltr" }}>
-          {isChoosingList ? (
-            <Animated.View
-              entering={motionOff ? undefined : FadeIn.duration(160)}
-              exiting={motionOff ? undefined : FadeOut.duration(160)}
-              style={StyleSheet.absoluteFill}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("close")}
-                onPress={closeListMenu}
-                style={[
-                  StyleSheet.absoluteFill,
-                  { backgroundColor: "rgba(0, 0, 0, 0.4)" },
-                ]}
-              />
-            </Animated.View>
-          ) : null}
-          {isChoosingList ? (
-            <Animated.View
-              entering={motionOff ? undefined : SlideInUp.duration(220)}
-              exiting={motionOff ? undefined : SlideOutUp.duration(180)}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                maxHeight: windowHeight * 0.72,
-                backgroundColor: colors.overlay,
-                borderBottomLeftRadius: 28,
-                borderBottomRightRadius: 28,
-                paddingTop: insets.top + 12,
-                paddingBottom: 8,
-                shadowColor: "#000000",
-                shadowOffset: { width: 0, height: 10 },
-                shadowOpacity: 0.16,
-                shadowRadius: 18,
-                elevation: 8,
-              }}
-            >
-              <DialogGlass
-                style={{ borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}
-                radius={28}
-                flush="top"
-              />
-              <View className="flex-row items-center justify-between px-5 pb-2">
-                <AppText className="text-base font-semibold text-cove-ink">
-                  {t("yourLists")}
-                </AppText>
+      <FloatingGlass>
+        <Modal
+          visible={listMenuMounted}
+          transparent
+          animationType="none"
+          statusBarTranslucent
+          onRequestClose={closeListMenu}
+        >
+          <View className="flex-1" style={{ direction: isRTL ? "rtl" : "ltr" }}>
+            {isChoosingList ? (
+              <Animated.View
+                entering={motionOff ? undefined : FadeIn.duration(160)}
+                exiting={motionOff ? undefined : FadeOut.duration(160)}
+                style={StyleSheet.absoluteFill}
+              >
                 <Pressable
-                  onPress={closeListMenu}
                   accessibilityRole="button"
                   accessibilityLabel={t("close")}
-                  hitSlop={10}
-                  className="h-9 w-9 items-center justify-center active:opacity-70"
-                >
-                  <Ionicons name="chevron-up" size={20} color={colors.muted} />
-                </Pressable>
-              </View>
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                bounces={false}
-                style={{ flexGrow: 0 }}
+                  onPress={closeListMenu}
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { backgroundColor: "rgba(0, 0, 0, 0.4)" },
+                  ]}
+                />
+              </Animated.View>
+            ) : null}
+            {isChoosingList ? (
+              <Animated.View
+                entering={motionOff ? undefined : SlideInUp.duration(220)}
+                exiting={motionOff ? undefined : SlideOutUp.duration(180)}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  maxHeight: windowHeight * 0.72,
+                  backgroundColor: colors.overlay,
+                  borderBottomLeftRadius: 28,
+                  borderBottomRightRadius: 28,
+                  paddingTop: insets.top + 12,
+                  paddingBottom: 8,
+                  shadowColor: "#000000",
+                  shadowOffset: { width: 0, height: 10 },
+                  shadowOpacity: 0.16,
+                  shadowRadius: 18,
+                  elevation: 8,
+                }}
               >
-                {lists.map((list) => {
-                  const selected = list.id === selectedListId;
-                  const label = listLabel(list.name, t("defaultList"));
-                  return (
-                    <View
-                      key={list.id}
-                      className="flex-row items-center"
-                      style={{
-                        borderTopWidth: StyleSheet.hairlineWidth,
-                        borderTopColor: colors.line,
-                      }}
-                    >
-                      {/* Glass theme: the list in use sits in a lens, like the nav pill.
-                          Square ends, right across the panel up to its border,
-                          which stays in sight on both sides. */}
-                      {selected ? (
-                        <View
-                          pointerEvents="none"
-                          style={{ position: "absolute", top: 0, bottom: 0, left: PANEL_EDGE, right: PANEL_EDGE }}
-                        >
-                          <GlassLens radius={0} />
-                        </View>
-                      ) : null}
-                      <Pressable
-                        onPress={() => {
-                          if (household) rememberList(household.id, list.id);
-                          setSelectedIds(new Set());
-                          closeListMenu();
-                        }}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        className="h-14 min-w-0 flex-1 flex-row items-center gap-3 px-5 active:opacity-80"
-                      >
-                        <AppText
-                          numberOfLines={1}
-                          className={`min-w-0 flex-1 text-base ${selected ? "font-semibold" : "font-medium"}`}
-                          style={{ color: colors.ink }}
-                        >
-                          {label}
-                        </AppText>
-                        {selected ? (
-                          <Ionicons
-                            name="checkmark"
-                            size={18}
-                            color={colors.accentText}
-                          />
-                        ) : null}
-                      </Pressable>
-                      <Pressable
-                        onPress={() => openRenameList(list)}
-                        accessibilityRole="button"
-                        accessibilityLabel={t("editListName")}
-                        hitSlop={6}
-                        className="h-14 w-11 items-center justify-center active:opacity-70"
-                      >
-                        <Ionicons
-                          name="create-outline"
-                          size={18}
-                          color={colors.muted}
-                        />
-                      </Pressable>
-                      <Pressable
-                        onPress={() => askDeleteList(list)}
-                        accessibilityRole="button"
-                        accessibilityLabel={t("deleteList")}
-                        hitSlop={6}
-                        className="h-14 w-11 items-center justify-center active:opacity-70"
-                      >
-                        <Ionicons
-                          name="trash-outline"
-                          size={18}
-                          color="#F87171"
-                        />
-                      </Pressable>
-                    </View>
-                  );
-                })}
-                <Pressable
-                  onPress={openCreateList}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("newList")}
-                  className="h-14 flex-row items-center gap-2 px-5 active:opacity-80"
-                  style={{
-                    borderTopWidth: StyleSheet.hairlineWidth,
-                    borderTopColor: colors.line,
-                  }}
-                >
-                  <Ionicons name="add" size={20} color={colors.accentText} />
-                  <AppText
-                    className="text-base font-semibold"
-                    style={{ color: colors.accentText }}
-                  >
-                    {t("newList")}
+                <DialogGlass
+                  style={{ borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}
+                  radius={28}
+                  flush="top"
+                />
+                <View className="flex-row items-center justify-between px-5 pb-2">
+                  <AppText className="text-base font-semibold text-cove-ink">
+                    {t("yourLists")}
                   </AppText>
-                </Pressable>
-              </ScrollView>
-            </Animated.View>
-          ) : null}
-        </View>
-      </Modal>
+                  <Pressable
+                    onPress={closeListMenu}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("close")}
+                    hitSlop={10}
+                    className="h-9 w-9 items-center justify-center active:opacity-70"
+                  >
+                    <Ionicons name="chevron-up" size={20} color={colors.muted} />
+                  </Pressable>
+                </View>
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  bounces={false}
+                  style={{ flexGrow: 0 }}
+                >
+                  {lists.map((list) => {
+                    const selected = list.id === selectedListId;
+                    const label = listLabel(list.name, t("defaultList"));
+                    return (
+                      <View
+                        key={list.id}
+                        className="flex-row items-center"
+                        style={{
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                          borderTopColor: colors.line,
+                        }}
+                      >
+                        {/* Glass theme: the list in use sits in a lens, like the nav pill.
+                            Square ends, right across the panel up to its border,
+                            which stays in sight on both sides. */}
+                        {selected ? (
+                          <View
+                            pointerEvents="none"
+                            style={{ position: "absolute", top: 0, bottom: 0, left: PANEL_EDGE, right: PANEL_EDGE }}
+                          >
+                            <GlassLens radius={0} />
+                          </View>
+                        ) : null}
+                        <Pressable
+                          onPress={() => {
+                            if (household) rememberList(household.id, list.id);
+                            setSelectedIds(new Set());
+                            closeListMenu();
+                          }}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          className="h-14 min-w-0 flex-1 flex-row items-center gap-3 px-5 active:opacity-80"
+                        >
+                          <AppText
+                            numberOfLines={1}
+                            className={`min-w-0 flex-1 text-base ${selected ? "font-semibold" : "font-medium"}`}
+                            style={{ color: colors.ink }}
+                          >
+                            {label}
+                          </AppText>
+                          {selected ? (
+                            <Ionicons
+                              name="checkmark"
+                              size={18}
+                              color={colors.accentText}
+                            />
+                          ) : null}
+                        </Pressable>
+                        <Pressable
+                          onPress={() => openRenameList(list)}
+                          accessibilityRole="button"
+                          accessibilityLabel={t("editListName")}
+                          hitSlop={6}
+                          className="h-14 w-11 items-center justify-center active:opacity-70"
+                        >
+                          <Ionicons
+                            name="create-outline"
+                            size={18}
+                            color={colors.muted}
+                          />
+                        </Pressable>
+                        <Pressable
+                          onPress={() => askDeleteList(list)}
+                          accessibilityRole="button"
+                          accessibilityLabel={t("deleteList")}
+                          hitSlop={6}
+                          className="h-14 w-11 items-center justify-center active:opacity-70"
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={18}
+                            color="#F87171"
+                          />
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                  <Pressable
+                    onPress={openCreateList}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("newList")}
+                    className="h-14 flex-row items-center gap-2 px-5 active:opacity-80"
+                    style={{
+                      borderTopWidth: StyleSheet.hairlineWidth,
+                      borderTopColor: colors.line,
+                    }}
+                  >
+                    <Ionicons name="add" size={20} color={colors.accentText} />
+                    <AppText
+                      className="text-base font-semibold"
+                      style={{ color: colors.accentText }}
+                    >
+                      {t("newList")}
+                    </AppText>
+                  </Pressable>
+                </ScrollView>
+              </Animated.View>
+            ) : null}
+          </View>
+        </Modal>
+      </FloatingGlass>
       {household ? (
         <TripResumeSheet
           key={household.id}

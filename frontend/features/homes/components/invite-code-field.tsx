@@ -1,7 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Platform, Pressable, View } from "react-native";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { SheetField } from "@/components/ui/SheetField";
 import {
@@ -32,7 +32,7 @@ export function InviteCodeField({
 }) {
   const { t } = useI18n();
   const { colors } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const complete = isInviteComplete(value);
 
   async function paste() {

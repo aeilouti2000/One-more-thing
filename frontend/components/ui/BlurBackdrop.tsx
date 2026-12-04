@@ -1,7 +1,7 @@
 import { BlurTargetView, BlurView } from "expo-blur";
 import { createContext, useContext, useRef, type ReactNode, type RefObject } from "react";
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import { LiquidPanel, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { LiquidPanel, useGlassSurfacesOn } from "@/components/ui/LiquidSurfaces";
 import { useTabBlurTarget } from "@/components/ui/TabBlurTarget";
 import { withAlpha } from "@/constants/theme";
 import { useWideLayout } from "@/hooks/use-wide-layout";
@@ -130,7 +130,7 @@ export function GlassFill({
 }) {
   const { colors, scheme } = useTheme();
   const screenTarget = useTabBlurTarget();
-  const liquid = useGlassThemeLiquid();
+  const liquid = useGlassSurfacesOn();
   const dark = scheme === "dark";
   // In the glass theme a bar that floats over the page is liquid glass.
   if (liquid && screenBlur) return <LiquidPanel kind="bar" radius={radius} />;
@@ -215,7 +215,8 @@ export function FrostedFill() {
 const CAN_BLUR_FROM_DIALOG = Platform.OS === "android" && Number(Platform.Version) >= 31;
 
 /**
- * Turns a dialog's surface into frosted glass in the glass theme: the page
+ * Turns a dialog's surface into frosted glass with glass surfaces on (the
+ * glass theme, or the Glass sheets and menus switch): the page
  * under the dialog shows through it, blurred. Put it first inside the
  * surface (the view with the dialog's solid colour), and only in a dialog
  * that has its own window (a Modal): a blur drawn inside the page it blurs
@@ -237,11 +238,11 @@ export function DialogGlass({
   /** An edge that meets the screen edge, whose corners stay square. */
   flush?: "top" | "bottom";
 }) {
-  const { colors, glass } = useTheme();
+  const { colors, glassSurfaces } = useTheme();
   const screenTarget = useTabBlurTarget();
   const wide = useWideLayout();
-  const liquid = useGlassThemeLiquid();
-  if (!glass || !CAN_BLUR_FROM_DIALOG || wide || !screenTarget) return null;
+  const liquid = useGlassSurfacesOn();
+  if (!glassSurfaces || !CAN_BLUR_FROM_DIALOG || wide || !screenTarget) return null;
   if (liquid) return <LiquidPanel kind="sheet" radius={radius} flush={flush} />;
 
   return (

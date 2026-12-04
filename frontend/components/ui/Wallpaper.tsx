@@ -2,6 +2,7 @@ import { File, Paths } from "expo-file-system";
 import { Image, type ImageSource } from "expo-image";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, View, processColor, useWindowDimensions } from "react-native";
+import { glassBackdropStyle } from "@/constants/theme";
 import type { ViewHandle } from "@/lib/native-refs";
 import {
   CARD_FROST_DP,
@@ -38,7 +39,7 @@ const BUILTIN_SOURCES: Record<BuiltinWallpaper, number> = {
   dusk: require("../../assets/images/wallpapers/dusk.jpg"),
 };
 
-/** The picture for a choice, or null for none. */
+/** The picture for a choice, or null for none and for the theme colour glow (a fade, not a picture). */
 export function wallpaperSource(choice: WallpaperChoice): ImageSource | number | null {
   if (choice.kind === "builtin") return BUILTIN_SOURCES[choice.id];
   if (choice.kind === "photo") return { uri: choice.uri };
@@ -111,12 +112,13 @@ export function WallpaperLayer({ children }: { children: ReactNode }) {
  * the picture off the page.)
  */
 export function WallpaperPicture() {
-  const { scheme } = useTheme();
+  const { accent, scheme } = useTheme();
   const settings = useWallpaperSettings();
   const screen = useWindowDimensions();
   const source = wallpaperSource(settings.choice);
+  const glow = settings.choice.kind === "theme";
 
-  if (!source) return null;
+  if (!source && !glow) return null;
   const shade =
     scheme === "dark"
       ? `rgba(0, 0, 0, ${DARK_SHADE[settings.shade]})`
@@ -124,19 +126,28 @@ export function WallpaperPicture() {
 
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip]}>
-      <Image
-        source={source}
-        contentFit="cover"
-        blurRadius={PHOTO_BLUR_PX[settings.blur]}
-        transition={0}
-        style={{
-          position: "absolute",
-          left: 0,
-          top: 0,
-          width: screen.width,
-          height: screen.height,
-        }}
-      />
+      {source ? (
+        <Image
+          source={source}
+          contentFit="cover"
+          blurRadius={PHOTO_BLUR_PX[settings.blur]}
+          transition={0}
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: screen.width,
+            height: screen.height,
+          }}
+        />
+      ) : (
+        <View
+          style={[
+            { position: "absolute", left: 0, top: 0, width: screen.width, height: screen.height },
+            glassBackdropStyle(accent),
+          ]}
+        />
+      )}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: shade }]} />
     </View>
   );

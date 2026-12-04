@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 import { memo } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import type { Purchase } from "@/features/items/types/purchase";
 import { formatLaterDay } from "@/features/items/utils/later-dates";
@@ -35,7 +35,7 @@ export const LaterShelf = memo(function LaterShelf({
 }: LaterShelfProps) {
   const { t, locale } = useI18n();
   const { colors } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const motionOff = useMotionOff();
   if (items.length === 0) return null;
 

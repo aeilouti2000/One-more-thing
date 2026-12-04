@@ -1,4 +1,4 @@
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { caretColors, caretGap } from "@/constants/text";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
@@ -42,7 +42,7 @@ export default function CategoriesScreen() {
 function CategoriesBody() {
   const { t, isRTL } = useI18n();
   const { colors, glass, seeThrough, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const { scale } = useFontScale();
   const showBack = useSettingsShowBack({ nested: true });
   const tabBarInset = useSettingsTabBarInset();

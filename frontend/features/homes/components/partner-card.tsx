@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { WallpaperFrost } from "@/components/ui/Wallpaper";
 import { Pressable, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { iconSize } from "@/constants/theme";
 import { useI18n } from "@/providers/LanguageProvider";
 import type { HouseholdMember } from "@/features/homes/types/household";
@@ -25,7 +25,7 @@ export function PartnerCard({
   plain = false,
 }: PartnerCardProps) {
   const { t } = useI18n();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const initial = member.name.charAt(0).toUpperCase();
 
   return (

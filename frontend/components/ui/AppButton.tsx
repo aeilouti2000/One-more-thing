@@ -8,7 +8,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { AppText } from "@/components/ui/AppText";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { withAlpha } from "@/constants/theme";
 import { useTheme } from "@/providers/ThemeProvider";
 
@@ -51,7 +51,7 @@ export function AppButton({
   labelStyle,
 }: AppButtonProps) {
   const { colors, glass, scheme } = useTheme();
-  const lens = useGlassThemeLiquid() && variant !== "ghost";
+  const lens = useGlassSurfaces() && variant !== "ghost";
   const dark = scheme === "dark";
   const inactive = disabled && !loading;
   const neutral = dark ? withAlpha(colors.white, 0.06) : withAlpha("#12141A", 0.05);

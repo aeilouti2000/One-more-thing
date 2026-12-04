@@ -4,7 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { FloatingGlass, GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { usePinnedHeaderMode } from "@/components/ui/PinnedHeader";
 import { TabFadeView } from "@/components/ui/TabTransition";
@@ -56,8 +56,6 @@ export function ScreenHeader({
   const band = glass ? "" : scheme === "dark" ? "bg-cove-deep" : "bg-cove-accent";
   const headerFg = scheme === "dark" ? colors.ink : colors.onAccent;
   const backAction = headerActionStyle(scheme, colors);
-  // Glass theme with liquid glass: the header's round buttons are clear lenses.
-  const lens = useGlassThemeLiquid();
   const padTop = (compact ? spacing.lg : spacing.xl) + insets.top;
   const padBottom = compact ? spacing.lg : 28;
   const split = Boolean(splitJoin);
@@ -68,111 +66,117 @@ export function ScreenHeader({
   // "glass": it lies on a pane of glass, which is its band; the glass theme's
   // own header is a little shorter there.
   const pinned = usePinnedHeaderMode();
+  // Glass sheets on: the header's round buttons are clear lenses. Pinned on
+  // its pane of glass it floats over the page, so they show the page behind.
+  const floating = pinned === "glass";
+  const lens = useGlassSurfaces(floating);
 
   return (
-    <View
-      className={
-        pinned === "glass"
-          ? glass
-            ? "px-4"
-            : `px-4 ${compact ? "pb-4" : "pb-7"}`
-          : pinned === "band"
-            ? `overflow-hidden px-4 ${compact ? "pb-4" : "pb-7"} ${band}`
-            : `overflow-hidden px-4 ${compact ? "pb-4" : "mb-6 pb-7"} ${band}`
-      }
-      style={
-        pinned === "glass"
-          ? glass
-            ? { paddingTop: padTop, paddingBottom: spacing.lg }
-            : { paddingTop: padTop }
-          : pinned === "band"
-            ? { paddingTop: padTop }
-            : {
-              paddingTop: padTop,
-              ...(flush ? { marginTop: -spacing.sm } : null),
-              ...(flush || split
-                ? {
-                    marginLeft: -(
-                      (flush ? spacing.screen : 0) +
-                      (splitJoin === "start" ? SPLIT_COVER : 0)
-                    ),
-                    marginRight: -(
-                      (flush ? spacing.screen : 0) +
-                      (splitJoin === "end" ? SPLIT_COVER : 0)
-                    ),
-                  }
-                : null),
-              ...(split
-                ? {
-                    minHeight: padTop + SPLIT_HEADER_BODY + padBottom,
-                    zIndex: 2,
-                  }
-                : null),
-            }
-      }
-    >
-      {/* Header sits on accent/deep — keep status icons light. */}
-      <StatusBar style="light" />
-
-      {/* The header's text and buttons: in a tab they fade with the tab
-          switch, while the band they sit on stays solid. A plain View
-          everywhere else. */}
-      <TabFadeView
-        className={`flex-row justify-between gap-3 ${
-          children || icon || split ? "items-center" : "items-start"
-        }`}
-        style={split ? { minHeight: SPLIT_HEADER_BODY } : undefined}
+    <FloatingGlass on={floating}>
+      <View
+        className={
+          pinned === "glass"
+            ? glass
+              ? "px-4"
+              : `px-4 ${compact ? "pb-4" : "pb-7"}`
+            : pinned === "band"
+              ? `overflow-hidden px-4 ${compact ? "pb-4" : "pb-7"} ${band}`
+              : `overflow-hidden px-4 ${compact ? "pb-4" : "mb-6 pb-7"} ${band}`
+        }
+        style={
+          pinned === "glass"
+            ? glass
+              ? { paddingTop: padTop, paddingBottom: spacing.lg }
+              : { paddingTop: padTop }
+            : pinned === "band"
+              ? { paddingTop: padTop }
+              : {
+                paddingTop: padTop,
+                ...(flush ? { marginTop: -spacing.sm } : null),
+                ...(flush || split
+                  ? {
+                      marginLeft: -(
+                        (flush ? spacing.screen : 0) +
+                        (splitJoin === "start" ? SPLIT_COVER : 0)
+                      ),
+                      marginRight: -(
+                        (flush ? spacing.screen : 0) +
+                        (splitJoin === "end" ? SPLIT_COVER : 0)
+                      ),
+                    }
+                  : null),
+                ...(split
+                  ? {
+                      minHeight: padTop + SPLIT_HEADER_BODY + padBottom,
+                      zIndex: 2,
+                    }
+                  : null),
+              }
+        }
       >
-        <View className="min-w-0 flex-1 flex-row items-center gap-3">
-          {showBack ? (
-            <Pressable
-              onPress={() => (onBack ? onBack() : router.back())}
-              accessibilityRole="button"
-              accessibilityLabel={t("back")}
-              className="h-10 w-10 items-center justify-center rounded-full active:opacity-80"
-              style={{ backgroundColor: lens ? "transparent" : backAction.backgroundColor }}
-            >
-              <GlassLens />
-              <Ionicons
-                name={isRTL ? "chevron-forward" : "chevron-back"}
-                size={iconSize.sm}
-                color={lens ? colors.ink : backAction.color}
-              />
-            </Pressable>
-          ) : null}
-          {icon ? (
-            <View className="shrink-0" style={{ alignSelf: "center" }}>
-              {icon}
+        {/* Header sits on accent/deep — keep status icons light. */}
+        <StatusBar style="light" />
+
+        {/* The header's text and buttons: in a tab they fade with the tab
+            switch, while the band they sit on stays solid. A plain View
+            everywhere else. */}
+        <TabFadeView
+          className={`flex-row justify-between gap-3 ${
+            children || icon || split ? "items-center" : "items-start"
+          }`}
+          style={split ? { minHeight: SPLIT_HEADER_BODY } : undefined}
+        >
+          <View className="min-w-0 flex-1 flex-row items-center gap-3">
+            {showBack ? (
+              <Pressable
+                onPress={() => (onBack ? onBack() : router.back())}
+                accessibilityRole="button"
+                accessibilityLabel={t("back")}
+                className="h-10 w-10 items-center justify-center rounded-full active:opacity-80"
+                style={{ backgroundColor: lens ? "transparent" : backAction.backgroundColor }}
+              >
+                <GlassLens />
+                <Ionicons
+                  name={isRTL ? "chevron-forward" : "chevron-back"}
+                  size={iconSize.sm}
+                  color={lens ? colors.ink : backAction.color}
+                />
+              </Pressable>
+            ) : null}
+            {icon ? (
+              <View className="shrink-0" style={{ alignSelf: "center" }}>
+                {icon}
+              </View>
+            ) : null}
+            <View className="min-w-0 flex-1">
+              {children ?? (
+                <>
+                  {title ? (
+                    <AppText
+                      className="text-3xl font-semibold tracking-tight"
+                      style={{ color: headerFg }}
+                    >
+                      {title}
+                    </AppText>
+                  ) : null}
+                  {subtitle ? (
+                    <AppText
+                      className="mt-1 text-base"
+                      style={{ color: headerFg, opacity: 0.88 }}
+                    >
+                      {subtitle}
+                    </AppText>
+                  ) : null}
+                </>
+              )}
             </View>
-          ) : null}
-          <View className="min-w-0 flex-1">
-            {children ?? (
-              <>
-                {title ? (
-                  <AppText
-                    className="text-3xl font-semibold tracking-tight"
-                    style={{ color: headerFg }}
-                  >
-                    {title}
-                  </AppText>
-                ) : null}
-                {subtitle ? (
-                  <AppText
-                    className="mt-1 text-base"
-                    style={{ color: headerFg, opacity: 0.88 }}
-                  >
-                    {subtitle}
-                  </AppText>
-                ) : null}
-              </>
-            )}
           </View>
-        </View>
-        {/* Only there while offline or while changes wait to be sent. */}
-        <SyncStatusButton />
-        {right}
-      </TabFadeView>
-      {footer ? <TabFadeView className="mt-4">{footer}</TabFadeView> : null}
-    </View>
+          {/* Only there while offline or while changes wait to be sent. */}
+          <SyncStatusButton />
+          {right}
+        </TabFadeView>
+        {footer ? <TabFadeView className="mt-4">{footer}</TabFadeView> : null}
+      </View>
+    </FloatingGlass>
   );
 }

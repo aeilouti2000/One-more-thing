@@ -7,7 +7,7 @@ import {
   View,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppButton } from "@/components/ui/AppButton";
 import { AppText } from "@/components/ui/AppText";
 import { FormSheetModal } from "@/components/ui/FormSheetModal";
@@ -99,7 +99,7 @@ export function ThemeColorPicker() {
   const { t } = useI18n();
   const { accent, colors, glass, glassFrost, scheme, setAccent, surfaceDepth, setSurfaceDepth } =
     useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   // Surface depth darkens the dark theme's solid cards; glass has none.
   const showsDepth = scheme === "dark" && !glass;
   const [open, setOpen] = useState(false);

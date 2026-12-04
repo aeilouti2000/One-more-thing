@@ -26,7 +26,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Pressable, Switch, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
-import { GlassLens, GlassRim, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, GlassRim, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { iconSize, withAlpha } from "@/constants/theme";
 import { NeedsInternetTag, useNeedsInternet } from "@/features/offline/components/needs-internet";
 import { showNeedsInternet } from "@/features/offline/sync-status";
@@ -681,7 +681,7 @@ function SwipePreview({ left, right }: { left: SwipeAction; right: SwipeAction }
 export function SwipeActionSettings() {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const [prefs, setPrefs] = useState<SwipeActionPrefs>(readSwipeActions);
   const [openSide, setOpenSide] = useState<"left" | "right" | null>(null);
   const [longSwipe, setLongSwipe] = useState(readLongSwipeOpensList);

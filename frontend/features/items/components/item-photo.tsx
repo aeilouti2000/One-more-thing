@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { FloatingGlass, GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { AppText } from "@/components/ui/AppText";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { FloatedCard, FloatedCardActions, FloatedCardHeader } from "@/components/ui/FloatedCard";
@@ -95,62 +95,64 @@ export function ItemPhotoViewer({
   const insets = useSafeAreaInsets();
   const motionOff = useMotionOff();
   return (
-    <Modal
-      visible={uri !== null}
-      transparent
-      animationType={motionOff ? "none" : "fade"}
-      statusBarTranslucent
-      navigationBarTranslucent
-      onRequestClose={onClose}
-    >
-      <Pressable
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel={t("close")}
-        style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.98)" }}
+    <FloatingGlass>
+      <Modal
+        visible={uri !== null}
+        transparent
+        animationType={motionOff ? "none" : "fade"}
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={onClose}
       >
-        {uri ? (
-          <Image
-            source={{ uri }}
-            style={{ flex: 1, marginTop: insets.top + 56, marginBottom: insets.bottom + 24 }}
-            contentFit="contain"
-            transition={motionOff ? null : 120}
-            cachePolicy="memory-disk"
-            accessibilityLabel={title}
-          />
-        ) : null}
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: "absolute",
-            top: insets.top + 8,
-            start: 16,
-            end: 16,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 12,
-          }}
+        <Pressable
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel={t("close")}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.98)" }}
         >
-          <AppText
-            className="min-w-0 flex-1 text-base font-semibold"
-            style={{ color: "#FFFFFF" }}
-            numberOfLines={1}
+          {uri ? (
+            <Image
+              source={{ uri }}
+              style={{ flex: 1, marginTop: insets.top + 56, marginBottom: insets.bottom + 24 }}
+              contentFit="contain"
+              transition={motionOff ? null : 120}
+              cachePolicy="memory-disk"
+              accessibilityLabel={title}
+            />
+          ) : null}
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: "absolute",
+              top: insets.top + 8,
+              start: 16,
+              end: 16,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+            }}
           >
-            {title ?? ""}
-          </AppText>
-          <Pressable
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel={t("close")}
-            hitSlop={8}
-            className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
-            style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
-          >
-            <Ionicons name="close" size={22} color="#FFFFFF" />
-          </Pressable>
-        </View>
-      </Pressable>
-    </Modal>
+            <AppText
+              className="min-w-0 flex-1 text-base font-semibold"
+              style={{ color: "#FFFFFF" }}
+              numberOfLines={1}
+            >
+              {title ?? ""}
+            </AppText>
+            <Pressable
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel={t("close")}
+              hitSlop={8}
+              className="h-10 w-10 items-center justify-center rounded-full active:opacity-70"
+              style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
+            >
+              <Ionicons name="close" size={22} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+    </FloatingGlass>
   );
 }
 
@@ -232,7 +234,7 @@ export function PhotoSourceSheet({
 }) {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const dark = scheme === "dark";
   const option = (label: string, icon: keyof typeof Ionicons.glyphMap, onPress: () => void, tone: "primary" | "plain" | "danger") => {
     const background =
@@ -323,7 +325,7 @@ export function ItemPhotoField({
 }) {
   const { t } = useI18n();
   const { colors, scheme } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const lens = useGlassSurfaces();
   const dark = scheme === "dark";
 
   if (!uri) {

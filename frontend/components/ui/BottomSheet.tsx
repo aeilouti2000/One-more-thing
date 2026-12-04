@@ -9,6 +9,7 @@ import {
   type ComponentRef,
   type ReactNode,
 } from "react";
+import { FloatingGlass } from "@/components/ui/LiquidSurfaces";
 import {
   Keyboard,
   Modal,
@@ -243,82 +244,84 @@ export function BottomSheet({
   const edge = dark ? withAlpha(colors.white, 0.1) : withAlpha("#12141A", 0.08);
 
   return (
-    <Modal
-      visible={!covered}
-      transparent
-      animationType="none"
-      statusBarTranslucent
-      navigationBarTranslucent
-      onShow={() => {
-        if (shownOnce) return;
-        setShownOnce(true);
-        onShow?.();
-      }}
-      onRequestClose={backPressed}
-    >
-      <GestureHandlerRootView style={styles.fill}>
-        <View style={[styles.fill, { paddingBottom: keyboardHeight }]}>
-          <Animated.View style={[StyleSheet.absoluteFill, backdropStyle]}>
-            <BlurBackdrop onPress={requestClose} disabled={locked} />
-          </Animated.View>
-
-          <View pointerEvents="box-none" style={styles.dock}>
-            <Animated.View
-              onLayout={(event) => sheetHeight.set(event.nativeEvent.layout.height)}
-              style={[
-                styles.sheet,
-                {
-                  backgroundColor: surface,
-                  borderColor: edge,
-                  maxHeight: windowHeight - insets.top - 12 - keyboardHeight,
-                },
-                wide ? styles.sheetWide : null,
-                sheetStyle,
-              ]}
-            >
-              <DialogGlass radius={SHEET_RADIUS} flush="bottom" />
-              <GestureDetector gesture={pan}>
-                <View
-                  style={styles.grabZone}
-                  accessible
-                  accessibilityRole="button"
-                  accessibilityLabel={translate("close")}
-                  accessibilityActions={[{ name: "activate" }]}
-                  onAccessibilityAction={requestClose}
-                >
-                  <View
-                    style={[
-                      styles.grabber,
-                      { backgroundColor: withAlpha(colors.muted, dark ? 0.55 : 0.4) },
-                    ]}
-                  />
-                </View>
-              </GestureDetector>
-
-              <InSheetContext.Provider value>
-                <SheetScrollContext.Provider value={scroll}>
-                  <ScrollView
-                    ref={scrollRef}
-                    style={styles.scroll}
-                    contentContainerStyle={{
-                      paddingHorizontal: 20,
-                      paddingBottom: keyboardOpen ? 16 : insets.bottom + 20,
-                    }}
-                    keyboardShouldPersistTaps="handled"
-                    keyboardDismissMode="on-drag"
-                    showsVerticalScrollIndicator={false}
-                    bounces={false}
-                    overScrollMode="never"
-                  >
-                    {children}
-                  </ScrollView>
-                </SheetScrollContext.Provider>
-              </InSheetContext.Provider>
+    <FloatingGlass>
+      <Modal
+        visible={!covered}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onShow={() => {
+          if (shownOnce) return;
+          setShownOnce(true);
+          onShow?.();
+        }}
+        onRequestClose={backPressed}
+      >
+        <GestureHandlerRootView style={styles.fill}>
+          <View style={[styles.fill, { paddingBottom: keyboardHeight }]}>
+            <Animated.View style={[StyleSheet.absoluteFill, backdropStyle]}>
+              <BlurBackdrop onPress={requestClose} disabled={locked} />
             </Animated.View>
+
+            <View pointerEvents="box-none" style={styles.dock}>
+              <Animated.View
+                onLayout={(event) => sheetHeight.set(event.nativeEvent.layout.height)}
+                style={[
+                  styles.sheet,
+                  {
+                    backgroundColor: surface,
+                    borderColor: edge,
+                    maxHeight: windowHeight - insets.top - 12 - keyboardHeight,
+                  },
+                  wide ? styles.sheetWide : null,
+                  sheetStyle,
+                ]}
+              >
+                <DialogGlass radius={SHEET_RADIUS} flush="bottom" />
+                <GestureDetector gesture={pan}>
+                  <View
+                    style={styles.grabZone}
+                    accessible
+                    accessibilityRole="button"
+                    accessibilityLabel={translate("close")}
+                    accessibilityActions={[{ name: "activate" }]}
+                    onAccessibilityAction={requestClose}
+                  >
+                    <View
+                      style={[
+                        styles.grabber,
+                        { backgroundColor: withAlpha(colors.muted, dark ? 0.55 : 0.4) },
+                      ]}
+                    />
+                  </View>
+                </GestureDetector>
+
+                <InSheetContext.Provider value>
+                  <SheetScrollContext.Provider value={scroll}>
+                    <ScrollView
+                      ref={scrollRef}
+                      style={styles.scroll}
+                      contentContainerStyle={{
+                        paddingHorizontal: 20,
+                        paddingBottom: keyboardOpen ? 16 : insets.bottom + 20,
+                      }}
+                      keyboardShouldPersistTaps="handled"
+                      keyboardDismissMode="on-drag"
+                      showsVerticalScrollIndicator={false}
+                      bounces={false}
+                      overScrollMode="never"
+                    >
+                      {children}
+                    </ScrollView>
+                  </SheetScrollContext.Provider>
+                </InSheetContext.Provider>
+              </Animated.View>
+            </View>
           </View>
-        </View>
-      </GestureHandlerRootView>
-    </Modal>
+        </GestureHandlerRootView>
+      </Modal>
+    </FloatingGlass>
   );
 }
 

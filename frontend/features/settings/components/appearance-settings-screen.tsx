@@ -47,6 +47,7 @@ import {
   useSettingsTabBarInset,
 } from "@/features/settings/hooks/use-settings-chrome";
 import { ICON_COLOR_MODES, type IconColorMode, useIconColorMode } from "@/lib/icon-colors";
+import { useGlassSheetsSetting } from "@/lib/glass-sheets";
 import { useLiquidGlassSetting } from "@/lib/liquid-glass";
 import type { ThemePreference } from "@/lib/theme-storage";
 import { liquidGlassAvailable } from "@/modules/liquid-glass/src";
@@ -108,10 +109,12 @@ export default function AppearanceSettingsScreen() {
     colors,
     glass,
     glassFrost,
+    glassSheetsOffered,
     preference,
     setGlassFrost,
     wallpaperOffered,
   } = useTheme();
+  const glassSheets = useGlassSheetsSetting();
   const wallpaperSummary = useWallpaperSummary();
   const { level } = useFontScale();
   const showBack = useSettingsShowBack({ nested: true });
@@ -119,6 +122,15 @@ export default function AppearanceSettingsScreen() {
   const splitJoin = useSettingsSplitJoin("detail");
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const closeSheet = () => setSheet(null);
+  const frostCard = (
+    <SettingsNavCard
+      icon="snow-outline"
+      title={t("glassFrost")}
+      summary={t(FROST_LABELS[glassFrost])}
+      onPress={() => setSheet("frost")}
+      colors={colors}
+    />
+  );
   const liquidGlass = useLiquidGlassSetting();
   const iconColors = useIconColorMode();
 
@@ -158,15 +170,7 @@ export default function AppearanceSettingsScreen() {
           onPress={() => setSheet("iconColors")}
           colors={colors}
         />
-        {glass ? (
-          <SettingsNavCard
-            icon="snow-outline"
-            title={t("glassFrost")}
-            summary={t(FROST_LABELS[glassFrost])}
-            onPress={() => setSheet("frost")}
-            colors={colors}
-          />
-        ) : null}
+        {glass ? frostCard : null}
         <SettingsNavCard
           icon="text-outline"
           title={t("textSize")}
@@ -190,6 +194,23 @@ export default function AppearanceSettingsScreen() {
             </View>
           </CardBlock>
         ) : null}
+        {/* The Glass theme's sheets, menus and bars, in any theme (Android 15+ with liquid glass on). */}
+        {glassSheetsOffered ? (
+          <CardBlock>
+            <View className="flex-row items-center gap-3">
+              <SettingsCardIcon icon="layers-outline" colors={colors} />
+              <SettingsCardCopy title={t("glassSheets")} body={t("glassSheetsBody")} />
+              <Switch
+                value={glassSheets.enabled}
+                onValueChange={glassSheets.setEnabled}
+                accessibilityLabel={t("glassSheets")}
+                trackColor={{ false: colors.mist, true: colors.accent }}
+                thumbColor={colors.white}
+              />
+            </View>
+          </CardBlock>
+        ) : null}
+        {glassSheetsOffered && glassSheets.enabled && !glass ? frostCard : null}
       </SettingsSection>
 
       <BottomSheet visible={sheet === "color"} onClose={closeSheet}>
@@ -218,7 +239,10 @@ export default function AppearanceSettingsScreen() {
       </BottomSheet>
 
       <BottomSheet visible={sheet === "frost"} onClose={closeSheet}>
-        <SheetTitle title={t("glassFrost")} body={t("glassFrostBody")} />
+        <SheetTitle
+          title={t("glassFrost")}
+          body={t(glass ? "glassFrostBody" : "glassSheetsFrostBody")}
+        />
         <SegmentedToggle
           value={glassFrost}
           options={GLASS_FROST_LEVELS.map((id) => ({ id, label: t(FROST_LABELS[id]) }))}

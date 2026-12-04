@@ -39,10 +39,20 @@ import {
   writeStoredThemePreference,
   type ThemePreference,
 } from "@/lib/theme-storage";
-import { isGlassThemeOffered, themeInUse } from "@/lib/glass-theme";
+import {
+  glassThemeMove,
+  isGlassThemeOffered,
+  isGlassThemeRetired,
+  themeInUse,
+} from "@/lib/glass-theme";
+import { useGlassSheetsSetting, writeGlassSheetsEnabled } from "@/lib/glass-sheets";
 import { useLiquidGlassSetting } from "@/lib/liquid-glass";
 import { isMotionOff } from "@/lib/motion";
-import { useWallpaperSettings } from "@/lib/wallpaper";
+import {
+  readWallpaperSettings,
+  useWallpaperSettings,
+  writeWallpaperSettings,
+} from "@/lib/wallpaper";
 import {
   coverWithSnapshot,
   revealTheme,
@@ -55,10 +65,32 @@ import { liquidGlassAvailable } from "@/modules/liquid-glass/src";
 const GLASS_THEME_OFFERED = isGlassThemeOffered(Platform.OS, Platform.Version, liquidGlassAvailable);
 
 /**
+ * On those Android phones the Glass theme is split into its parts: the
+ * wallpaper (its glow is the "Theme color" one) and the Glass sheets and
+ * menus switch, both in Light, Dark and Auto. iPhone and web keep the theme.
+ */
+const GLASS_THEME_RETIRED = isGlassThemeRetired(Platform.OS, GLASS_THEME_OFFERED);
+
+/**
  * The app wallpaper needs the frosted cards, which only phones offered the
  * Glass theme on Android can draw well; everywhere else it is hidden.
  */
-const WALLPAPER_OFFERED = Platform.OS === "android" && GLASS_THEME_OFFERED;
+const WALLPAPER_OFFERED = GLASS_THEME_RETIRED;
+
+/** A phone that had Glass picked moves, once, to the same look made of the parts. */
+function moveOffGlassTheme() {
+  const move = glassThemeMove(
+    readStoredThemePreference(),
+    GLASS_THEME_RETIRED,
+    readWallpaperSettings().choice.kind !== "none",
+  );
+  if (!move) return;
+  writeGlassSheetsEnabled(move.glassSheets);
+  if (move.themeWallpaper) writeWallpaperSettings({ choice: { kind: "theme" } });
+  // Last: should a write above fail, the move runs again on the next start.
+  writeStoredThemePreference(move.preference);
+}
+moveOffGlassTheme();
 
 /** Glass pages hand their backdrop to the glass views a moment after they draw. */
 const GLASS_SETTLE_MS = 60;
@@ -71,8 +103,15 @@ type ThemeContextValue = {
    * see-through, and pages draw a GlassBackdrop behind their content.
    */
   glass: boolean;
-  /** The Glass theme can be picked on this phone (Android 15+, iPhone, web). */
+  /** The Glass theme can be picked on this phone (iPhone, web; Android has its parts instead). */
   glassOffered: boolean;
+  /**
+   * Sheets, dialogs, menus and floating bars are liquid glass, with lens
+   * buttons: the Glass theme, or the Glass sheets and menus switch.
+   */
+  glassSurfaces: boolean;
+  /** The Glass sheets and menus switch is offered (Android 15+ with liquid glass on). */
+  glassSheetsOffered: boolean;
   /**
    * A wallpaper is behind the pages (any theme): pages draw it in their
    * GlassBackdrop, cards frost it, and in light and dark `colors.paper`,
@@ -104,7 +143,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     readStoredThemePreference,
   );
   // A phone below Android 15 that had picked Glass shows Dark (see glass-theme).
-  const preference = themeInUse(savedPreference, GLASS_THEME_OFFERED);
+  const preference = themeInUse(savedPreference, GLASS_THEME_OFFERED && !GLASS_THEME_RETIRED);
   const system = useSystemColorScheme();
   const glass = preference === "glass";
   const scheme: ThemeScheme =
@@ -125,6 +164,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const wallpaperOffered = WALLPAPER_OFFERED && liquidGlass.enabled;
   const wallpaper = wallpaperOffered && wallpaperSettings.choice.kind !== "none";
   const seeThrough = glass || wallpaper;
+  const glassSheets = useGlassSheetsSetting();
+  const glassSheetsOffered = GLASS_THEME_RETIRED && liquidGlass.enabled;
+  const glassSurfaces = glass || (glassSheetsOffered && glassSheets.enabled);
 
   const colors = useMemo(() => {
     if (glass) return getGlassColors(accent, glassFrost);
@@ -266,7 +308,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => ({
       scheme,
       glass,
-      glassOffered: GLASS_THEME_OFFERED,
+      glassOffered: GLASS_THEME_OFFERED && !GLASS_THEME_RETIRED,
+      glassSurfaces,
+      glassSheetsOffered,
       wallpaper,
       wallpaperOffered,
       seeThrough,
@@ -285,6 +329,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [
       scheme,
       glass,
+      glassSurfaces,
+      glassSheetsOffered,
       wallpaper,
       wallpaperOffered,
       seeThrough,

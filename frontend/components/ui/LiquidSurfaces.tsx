@@ -1,12 +1,14 @@
+import { createContext, useContext, type ReactNode } from "react";
 import { StyleSheet, View, processColor } from "react-native";
 import { useBackdropGlassTag, useTabGlassTag } from "@/components/ui/TabBlurTarget";
-import { bandGlassOver, bandTintOver, withAlpha } from "@/constants/theme";
+import { bandGlassOver, bandTintOver, withAlpha, type GlassFrost } from "@/constants/theme";
 import { useLiquidGlassSetting } from "@/lib/liquid-glass";
 import { LiquidGlass, liquidGlassAvailable } from "@/modules/liquid-glass/src";
 import { useTheme } from "@/providers/ThemeProvider";
 
 /**
- * Liquid glass in the glass theme (Android 13+).
+ * Liquid glass on sheets, menus and floating bars (Android 13+): in the glass
+ * theme, or in light and dark with the Glass sheets and menus switch on.
  *
  * Two looks that show the live page behind them:
  *  - LiquidPanel: frosted glass for surfaces that hold text (bars, sheets,
@@ -22,7 +24,7 @@ import { useTheme } from "@/providers/ThemeProvider";
  *  - GlassRim: only the lens's edge, the rim light and the shadow inside it,
  *    over the control's own background.
  *
- * All three render nothing unless `useGlassThemeLiquid()` is true, so callers
+ * All three render nothing unless `useGlassSurfaces()` is true, so callers
  * keep their own background as the look everywhere else.
  */
 
@@ -32,11 +34,61 @@ export function useLiquidGlassOn(): boolean {
   return liquidGlassAvailable && enabled;
 }
 
-/** The glass theme is on, the phone can draw liquid glass, and the switch is on. */
-export function useGlassThemeLiquid(): boolean {
-  const { glass } = useTheme();
+/**
+ * Sheets, menus and bars are glass (the glass theme, or the Glass sheets and
+ * menus switch), the phone can draw liquid glass, and its switch is on. For
+ * the surfaces themselves (DialogGlass, GlassFill).
+ */
+export function useGlassSurfacesOn(): boolean {
+  const { glassSurfaces } = useTheme();
   const on = useLiquidGlassOn();
-  return glass && on;
+  return glassSurfaces && on;
+}
+
+const FloatingGlassContext = createContext(false);
+
+/**
+ * Marks what floats over the page: a sheet, a menu, a floating bar, the
+ * pinned glass header. Lenses in there show the page behind, blurred.
+ */
+export function FloatingGlass({ on = true, children }: { on?: boolean; children: ReactNode }) {
+  const outer = useContext(FloatingGlassContext);
+  return (
+    <FloatingGlassContext.Provider value={on || outer}>{children}</FloatingGlassContext.Provider>
+  );
+}
+
+/**
+ * Controls are glass lenses. Over the page (inside FloatingGlass) they show
+ * the page behind; on the page itself they show the page's background, which
+ * only the glass theme and the wallpaper have. Without one, a lens on the
+ * page would show nothing (a dark or a flat white disc), so page controls
+ * keep their own look there. `floating` says the caller itself floats.
+ */
+export function useGlassSurfaces(floating = false): boolean {
+  const { glass, wallpaper } = useTheme();
+  const inFloating = useContext(FloatingGlassContext);
+  const on = useGlassSurfacesOn();
+  return on && (glass || wallpaper || floating || inFloating);
+}
+
+/**
+ * How much of its own colour a panel keeps, per Frost level, in light and
+ * dark (the glass theme's Frost changes its colours instead).
+ */
+const PANEL_TINT_SCALE: Record<GlassFrost, number> = { clear: 0.7, frosted: 1, milky: 1.4 };
+
+/**
+ * A panel's colour: the theme's own in the glass theme and dark, white in
+ * light, where the dark bar colour would hide dark text.
+ */
+function usePanelTint(kind: "bar" | "sheet", alpha: number): number {
+  const { colors, glass, glassFrost, scheme } = useTheme();
+  const own = kind === "sheet" ? colors.overlay : colors.deep;
+  if (glass) return processColor(withAlpha(own, alpha)) as number;
+  const dark = scheme === "dark";
+  const scaled = Math.min(0.92, alpha * PANEL_TINT_SCALE[glassFrost] + (dark ? 0 : 0.15));
+  return processColor(withAlpha(dark ? own : colors.white, scaled)) as number;
 }
 
 // Numbers are in dp. Bars follow the nav bar; sheets are blurred more and
@@ -50,6 +102,8 @@ const LENS = {
   lensHeight: 8,
   lensAmount: 12,
   shade: 0.36,
+  /** The shade on light glass, where the lens is lighter than the sheet. */
+  lightShade: 0.04,
   /** The shade of a lens that is part of the page (see GlassLens). */
   pageShade: 0.06,
   innerShadow: 6,
@@ -73,17 +127,14 @@ export function LiquidPanel({
   radius?: number;
   flush?: PanelEdge | readonly PanelEdge[];
 }) {
-  const { colors } = useTheme();
   const tag = useTabGlassTag();
-  if (!LiquidGlass) return null;
   const look = kind === "sheet" ? SHEET : BAR;
+  const tint = usePanelTint(kind, look.tint);
+  if (!LiquidGlass) return null;
   const flushEdges: readonly PanelEdge[] =
     flush === undefined ? [] : typeof flush === "string" ? [flush] : flush;
   // Far enough past a flush edge that its corners, rim and bending are out of sight.
   const reach = -Math.max(radius, look.lensHeight);
-  const tint = processColor(
-    withAlpha(kind === "sheet" ? colors.overlay : colors.deep, look.tint),
-  ) as number;
 
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip]}>
@@ -176,6 +227,8 @@ export type LensTone = "clear" | "accent" | "danger";
  */
 const ACCENT_LENS_TINT = 0.45;
 const DANGER_LENS_TINT = "rgba(240, 113, 120, 0.24)";
+const LIGHT_LENS_TINT = "rgba(255, 255, 255, 0.45)";
+const LIGHT_ACCENT_LENS_TINT = 0.3;
 
 /**
  * The lens look behind a control. Put it first inside the control; the
@@ -199,18 +252,23 @@ export function GlassLens({
   tint?: string;
   evenRim?: boolean;
 }) {
-  const liquid = useGlassThemeLiquid();
-  const { colors } = useTheme();
+  const liquid = useGlassSurfaces();
+  const { colors, scheme } = useTheme();
   const tag = useTabGlassTag();
   const backdropTag = useBackdropGlassTag();
   if (!liquid || !LiquidGlass) return null;
+  // On light glass a dark shade reads as a grey smudge under dark text: a
+  // light lens is a little whiter than the sheet instead.
+  const light = scheme !== "dark";
   const color =
     tint ??
     (tone === "accent"
-      ? withAlpha(colors.accent, ACCENT_LENS_TINT)
+      ? withAlpha(colors.accent, light ? LIGHT_ACCENT_LENS_TINT : ACCENT_LENS_TINT)
       : tone === "danger"
         ? DANGER_LENS_TINT
-        : undefined);
+        : light
+          ? LIGHT_LENS_TINT
+          : undefined);
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -228,7 +286,7 @@ export function GlassLens({
         refractionAmount={LENS.lensAmount}
         dispersion={1}
         tintColor={color ? (processColor(color) as number) : undefined}
-        shadeOpacity={LENS.shade}
+        shadeOpacity={light ? LENS.lightShade : LENS.shade}
         highlightOpacity={1}
         highlightEven={evenRim}
         shadowOpacity={LENS.shadow}
@@ -254,7 +312,7 @@ export function GlassRim({
   /** A hairline rim for the square icon tiles (see ICON_TILE). */
   thin?: boolean;
 }) {
-  const liquid = useGlassThemeLiquid();
+  const liquid = useGlassSurfaces();
   if (!liquid || !LiquidGlass) return null;
 
   return (

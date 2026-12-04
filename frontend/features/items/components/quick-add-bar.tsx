@@ -1,4 +1,4 @@
-import { GlassLens, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
+import { GlassLens, useGlassSurfaces } from "@/components/ui/LiquidSurfaces";
 import { caretColors, caretGap } from "@/constants/text";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -58,12 +58,12 @@ export function QuickAddBar({
   footer,
   focusSignal = 0,
 }: QuickAddBarProps) {
-  const { colors, scheme, glass } = useTheme();
-  const lens = useGlassThemeLiquid();
+  const { colors, scheme, glassSurfaces } = useTheme();
+  const lens = useGlassSurfaces();
   // Glass theme: while a sheet is open the hint and its caret hold still. The
   // sheet's glass shows this page, and each step of the hint would make all of
   // that glass draw again (about 20 times a second).
-  const holdHint = useAnySheetOpen() && glass;
+  const holdHint = useAnySheetOpen() && glassSurfaces;
   const { t, isRTL } = useI18n();
   const { scale } = useFontScale();
   const inputRef = useRef<TextInputHandle>(null);
