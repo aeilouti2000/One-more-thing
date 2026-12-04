@@ -13,6 +13,7 @@ import { showNeedsInternet } from "@/features/offline/sync-status";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 /** With more people than this, the answers start folded to one line. */
 const OPEN_BY_DEFAULT_UP_TO = 3;
@@ -68,6 +69,7 @@ export function AskHomeCard({ ask, asking, error, onAsk }: AskHomeCardProps) {
         accessibilityState={{ disabled: true }}
         className="mb-3 rounded-3xl bg-cove-paper px-4 py-3.5"
       >
+        <WallpaperFrost radius={21} />
         <View className="flex-row items-center gap-3">
           <View className="min-w-0 flex-1 flex-row items-center gap-3" style={{ opacity: 0.4 }}>
             {icon}
@@ -87,6 +89,7 @@ export function AskHomeCard({ ask, asking, error, onAsk }: AskHomeCardProps) {
   if (!ask) {
     return (
       <View className="mb-3 rounded-3xl bg-cove-paper px-4 py-3.5">
+        <WallpaperFrost radius={21} />
         <View className="flex-row items-center gap-3">
           {icon}
           <View className="min-w-0 flex-1">
@@ -156,6 +159,7 @@ export function AskHomeCard({ ask, asking, error, onAsk }: AskHomeCardProps) {
       layout={motionOff ? undefined : LinearTransition.duration(200)}
       className="mb-3 rounded-3xl bg-cove-paper px-4 py-3.5"
     >
+      <WallpaperFrost radius={21} />
       <Pressable
         onPress={() => {
           void Haptics.selectionAsync();

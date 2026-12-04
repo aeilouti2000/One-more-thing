@@ -18,6 +18,7 @@ import {
   getColors,
   getCssVars,
   getGlassColors,
+  withWallpaperSurfaces,
   normalizeGlassFrost,
   normalizeHex,
   normalizeSurfaceDepth,
@@ -39,7 +40,9 @@ import {
   type ThemePreference,
 } from "@/lib/theme-storage";
 import { isGlassThemeOffered, themeInUse } from "@/lib/glass-theme";
+import { useLiquidGlassSetting } from "@/lib/liquid-glass";
 import { isMotionOff } from "@/lib/motion";
+import { useWallpaperSettings } from "@/lib/wallpaper";
 import {
   coverWithSnapshot,
   revealTheme,
@@ -50,6 +53,12 @@ import { liquidGlassAvailable } from "@/modules/liquid-glass/src";
 
 /** Android 15+ only (see glass-theme). The phone's version and memory class do not change while the app runs. */
 const GLASS_THEME_OFFERED = isGlassThemeOffered(Platform.OS, Platform.Version, liquidGlassAvailable);
+
+/**
+ * The app wallpaper needs the frosted cards, which only phones offered the
+ * Glass theme on Android can draw well; everywhere else it is hidden.
+ */
+const WALLPAPER_OFFERED = Platform.OS === "android" && GLASS_THEME_OFFERED;
 
 /** Glass pages hand their backdrop to the glass views a moment after they draw. */
 const GLASS_SETTLE_MS = 60;
@@ -64,6 +73,16 @@ type ThemeContextValue = {
   glass: boolean;
   /** The Glass theme can be picked on this phone (Android 15+, iPhone, web). */
   glassOffered: boolean;
+  /**
+   * A wallpaper is behind the pages (any theme): pages draw it in their
+   * GlassBackdrop, cards frost it, and in light and dark `colors.paper`,
+   * `mist`, `soft` and `line` turn see-through.
+   */
+  wallpaper: boolean;
+  /** The wallpaper setting is offered on this phone (Android 15+ with liquid glass on). */
+  wallpaperOffered: boolean;
+  /** Cards are see-through: the glass theme, or a wallpaper behind them. */
+  seeThrough: boolean;
   preference: ThemePreference;
   setPreference: (preference: ThemePreference) => void;
   accent: string;
@@ -101,14 +120,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     readStoredSurfaceDepth,
   );
   const [glassFrost, setGlassFrostState] = useState<GlassFrost>(readStoredGlassFrost);
+  const liquidGlass = useLiquidGlassSetting();
+  const wallpaperSettings = useWallpaperSettings();
+  const wallpaperOffered = WALLPAPER_OFFERED && liquidGlass.enabled;
+  const wallpaper = wallpaperOffered && wallpaperSettings.choice.kind !== "none";
+  const seeThrough = glass || wallpaper;
 
-  const colors = useMemo(
-    () =>
-      glass
-        ? getGlassColors(accent, glassFrost)
-        : getColors(scheme, accent, surfaceDepth),
-    [glass, scheme, accent, surfaceDepth, glassFrost],
-  );
+  const colors = useMemo(() => {
+    if (glass) return getGlassColors(accent, glassFrost);
+    const palette = getColors(scheme, accent, surfaceDepth);
+    return wallpaper ? withWallpaperSurfaces(palette, scheme) : palette;
+  }, [glass, wallpaper, scheme, accent, surfaceDepth, glassFrost]);
   const themeVars = useMemo(() => vars(getCssVars(colors)), [colors]);
   const shadow = useMemo(
     () => ({
@@ -116,9 +138,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       color: scheme === "dark" ? "#000000" : colors.ink,
       opacity: scheme === "dark" ? 0.4 : baseShadow.opacity,
       // Android draws a shadow under the whole view: through glass it shows as a grey slab.
-      elevation: glass ? 0 : baseShadow.elevation,
+      elevation: seeThrough ? 0 : baseShadow.elevation,
     }),
-    [glass, scheme, colors.ink],
+    [seeThrough, scheme, colors.ink],
   );
 
   useEffect(() => {
@@ -245,6 +267,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       scheme,
       glass,
       glassOffered: GLASS_THEME_OFFERED,
+      wallpaper,
+      wallpaperOffered,
+      seeThrough,
       preference,
       setPreference,
       accent,
@@ -260,6 +285,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [
       scheme,
       glass,
+      wallpaper,
+      wallpaperOffered,
+      seeThrough,
       preference,
       setPreference,
       accent,

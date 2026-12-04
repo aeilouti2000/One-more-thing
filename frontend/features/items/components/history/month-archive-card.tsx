@@ -7,6 +7,7 @@ import { HistoryNote } from "@/features/items/components/history/history-parts";
 import { formatMoney } from "@/features/items/utils/currency";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 /**
  * A month History no longer keeps: its purchases are cleaned, only the
@@ -36,6 +37,7 @@ export function MonthArchiveCard({
     <View>
       <HistoryNote icon="archive-outline" text={t("historyCleanedNote", { month: title })} />
       <View className="mb-3 rounded-3xl bg-cove-paper p-3.5">
+        <WallpaperFrost radius={21} />
         <AppText className="text-xs text-cove-muted">{t("historySummaryOf", { month: title })}</AppText>
         <View className="mt-2.5 flex-row gap-2">
           <Stat label={t("historyStatItems")} value={String(stats.itemCount)} />

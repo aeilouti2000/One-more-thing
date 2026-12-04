@@ -29,6 +29,7 @@ import { useFontScale } from "@/providers/FontScaleProvider";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import type { HomeCategory } from "@/features/items/api/categories";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 export default function CategoriesScreen() {
   return (
@@ -40,7 +41,7 @@ export default function CategoriesScreen() {
 
 function CategoriesBody() {
   const { t, isRTL } = useI18n();
-  const { colors, glass, scheme } = useTheme();
+  const { colors, glass, seeThrough, scheme } = useTheme();
   const lens = useGlassThemeLiquid();
   const { scale } = useFontScale();
   const showBack = useSettingsShowBack({ nested: true });
@@ -105,9 +106,10 @@ function CategoriesBody() {
           shadowOpacity: dark ? 0.36 : 0.1,
           shadowRadius: 16,
           shadowOffset: { width: 0, height: 3 },
-          ...cardLift(glass, 1),
+          ...cardLift(seeThrough, 1),
         }}
       >
+        <WallpaperFrost radius={21} />
         <View className="flex-row items-center gap-2.5 px-3.5 py-2.5">
           <View
             className="h-9 w-9 items-center justify-center rounded-2xl"
@@ -228,7 +230,7 @@ function CategoryRow({
   const label = useCategoryLabel(item.id);
   const name = item.builtin ? label : item.name ?? item.id;
   const icon = resolveIcon(useHomeIcons(), "category", item.id);
-  const { colors } = useTheme();
+  const { colors, seeThrough } = useTheme();
 
   return (
     <View
@@ -238,9 +240,10 @@ function CategoryRow({
         shadowOpacity: dark ? 0.28 : 0.08,
         shadowRadius: 10,
         shadowOffset: { width: 0, height: 4 },
-        ...cardLift(glass, 2),
+        ...cardLift(seeThrough, 2),
       }}
     >
+      <WallpaperFrost radius={21} />
       <Pressable
         onPress={() => onChangeIcon(name)}
         accessibilityRole="button"

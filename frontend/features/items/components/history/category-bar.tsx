@@ -10,6 +10,7 @@ import { formatMoney } from "@/features/items/utils/currency";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 /** Mockup: segment widths move in 500 ms when the month changes. */
 const SEGMENT_MS = 500;
@@ -39,6 +40,7 @@ export function CategoryBar({ stats, currency }: { stats: MonthStats | null; cur
 
   return (
     <View className="mb-3 rounded-3xl bg-cove-paper px-3.5 py-3">
+      <WallpaperFrost radius={21} />
       <AppText className="text-xs text-cove-muted">{t("historyByCategory")}</AppText>
       <View className="mt-2.5 h-[9px] flex-row overflow-hidden rounded-full" style={{ gap: 2 }}>
         {parts.map((part, index) => (

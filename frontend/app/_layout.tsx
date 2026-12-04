@@ -16,6 +16,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { BlurScreen } from "@/components/ui/BlurBackdrop";
 import { DragOverlayProvider } from "@/components/ui/DragOverlay";
 import { TabBlurProvider } from "@/components/ui/TabBlurTarget";
+import { WallpaperLayer } from "@/components/ui/Wallpaper";
 import { ToastHost } from "@/components/ui/ToastHost";
 import { ForceUpdate } from "@/components/ui/ForceUpdate";
 import { LaunchIntro } from "@/components/ui/LaunchIntro";
@@ -61,6 +62,7 @@ function ThemedNavigation() {
   return (
     <>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <WallpaperLayer>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -81,6 +83,7 @@ function ThemedNavigation() {
         <Stack.Screen name="legal" options={deeper} />
         <Stack.Screen name="recap" options={deeper} />
       </Stack>
+      </WallpaperLayer>
     </>
   );
 }

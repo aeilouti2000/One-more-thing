@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { GlassLens, GlassRim, useGlassThemeLiquid } from "@/components/ui/LiquidSurfaces";
@@ -76,6 +77,7 @@ export function InvoiceView({
       className="overflow-hidden rounded-3xl border border-cove-line px-4 py-4"
       style={{ backgroundColor: scheme === "dark" ? colors.paper : colors.paper }}
     >
+      <WallpaperFrost radius={21} />
       <View className="flex-row items-center gap-2">
         {onChangeIcon ? (
           <Pressable

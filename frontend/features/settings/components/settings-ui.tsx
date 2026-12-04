@@ -47,10 +47,14 @@ import { KEEP_MOTION } from "@/lib/motion";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 export function CardBlock({ children }: { children: ReactNode }) {
   return (
-    <View className="overflow-hidden rounded-3xl bg-cove-paper px-4 py-4">{children}</View>
+    <View className="overflow-hidden rounded-3xl bg-cove-paper px-4 py-4">
+      <WallpaperFrost radius={21} />
+      {children}
+    </View>
   );
 }
 
@@ -110,6 +114,7 @@ export function SettingsChoiceTile({
           borderColor: edge,
         }}
       >
+        <WallpaperFrost radius={CHOICE_TILE_RADIUS + 6} />
         <View style={{ borderRadius: CHOICE_TILE_RADIUS, overflow: "hidden" }}>{children}</View>
         <View className="flex-row items-center justify-between gap-1.5 px-2 pb-1.5 pt-3">
           {/* One line that shrinks on narrow tiles instead of wrapping into the check. */}
@@ -256,6 +261,7 @@ export function SettingsNavCard({
       accessibilityState={{ disabled: blocked }}
       className="flex-row items-center gap-3 overflow-hidden rounded-3xl bg-cove-paper px-4 py-4 active:opacity-80"
     >
+      <WallpaperFrost radius={21} />
       <View
         className="min-w-0 flex-1 flex-row items-center gap-3"
         style={blocked ? { opacity: 0.4 } : undefined}

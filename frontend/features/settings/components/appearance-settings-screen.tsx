@@ -36,6 +36,10 @@ import {
   SettingsNavCard,
   SettingsSection,
 } from "@/features/settings/components/settings-ui";
+import {
+  WallpaperSettings,
+  useWallpaperSummary,
+} from "@/features/settings/components/wallpaper-settings";
 import { THEME_LABELS } from "@/features/settings/data/theme-labels";
 import {
   useSettingsShowBack,
@@ -86,7 +90,7 @@ const ICON_COLOR_SAMPLES = [
   "lock-closed-outline",
 ] as const;
 
-type Sheet = "color" | "frost" | "textSize" | "iconColors";
+type Sheet = "color" | "frost" | "textSize" | "iconColors" | "wallpaper";
 
 /** A theme card's share of the page width; the rest shows its neighbours. */
 const CARD_WIDTH_RATIO = 0.56;
@@ -99,7 +103,16 @@ const SIDE_OPACITY = 0.5;
 
 export default function AppearanceSettingsScreen() {
   const { t } = useI18n();
-  const { accent, colors, glass, glassFrost, preference, setGlassFrost } = useTheme();
+  const {
+    accent,
+    colors,
+    glass,
+    glassFrost,
+    preference,
+    setGlassFrost,
+    wallpaperOffered,
+  } = useTheme();
+  const wallpaperSummary = useWallpaperSummary();
   const { level } = useFontScale();
   const showBack = useSettingsShowBack({ nested: true });
   const tabBarInset = useSettingsTabBarInset();
@@ -128,6 +141,16 @@ export default function AppearanceSettingsScreen() {
           onPress={() => setSheet("color")}
           colors={colors}
         />
+        {/* Only where the cards can frost it (Android 15+ with liquid glass on). */}
+        {wallpaperOffered ? (
+          <SettingsNavCard
+            icon="image-outline"
+            title={t("wallpaper")}
+            summary={wallpaperSummary}
+            onPress={() => setSheet("wallpaper")}
+            colors={colors}
+          />
+        ) : null}
         <SettingsNavCard
           icon="apps-outline"
           title={t("iconColors")}
@@ -172,6 +195,11 @@ export default function AppearanceSettingsScreen() {
       <BottomSheet visible={sheet === "color"} onClose={closeSheet}>
         <SheetTitle title={t("themeColor")} />
         <ThemeColorPicker />
+      </BottomSheet>
+
+      <BottomSheet visible={sheet === "wallpaper" && wallpaperOffered} onClose={closeSheet}>
+        <SheetTitle title={t("wallpaper")} body={t("wallpaperBody")} />
+        <WallpaperSettings />
       </BottomSheet>
 
       <BottomSheet visible={sheet === "iconColors"} onClose={closeSheet}>

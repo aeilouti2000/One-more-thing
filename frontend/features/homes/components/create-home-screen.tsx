@@ -13,6 +13,7 @@ import { useHousehold } from "@/features/homes/hooks/use-household";
 import { alreadyHasHome, createHome, fetchMyHousehold } from "@/features/homes/api/homes";
 import { useAuth } from "@/features/auth/providers/auth-provider";
 import { useI18n } from "@/providers/LanguageProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 export default function CreateHomeScreen() {
   const { signOut } = useAuth();
@@ -92,6 +93,7 @@ export default function CreateHomeScreen() {
             userText
           />
           <View className="rounded-3xl bg-cove-paper p-5">
+            <WallpaperFrost radius={21} />
             <AppText className="text-base leading-6 text-cove-muted">
               {t("createHomeHint")}
             </AppText>

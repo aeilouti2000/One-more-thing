@@ -46,8 +46,9 @@ import kotlin.math.sqrt
  * again here and moved so it lines up with the real page. Nothing is copied to
  * a bitmap, so it is live and sharp, and the work stays on the GPU.
  *
- * A surface in another window than its page (a sheet or a menu over the page)
- * with a frosted blur draws from a [SharedBackdrop] instead: one blurred copy
+ * A surface in another window than its page (a sheet or a menu over the page),
+ * or over a still page in its own window (a card over the wallpaper), with a
+ * frosted blur draws from a [SharedBackdrop] instead: one blurred copy
  * of the page for the whole window, which it only bends. On Android 14 and
  * newer that copy is a finished picture, and the surface draws it through its
  * lens in one step, with no picture of its own to make and filter on each
@@ -633,12 +634,13 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
 
   /**
    * The shared blurred copy of the page to draw from: for a frosted surface in
-   * another window than its page (a sheet or a menu over it). Null where the
-   * surface blurs the page itself: in the page's own window (the nav bar, the
-   * page header), where the page moves under the glass on every scroll and a
-   * copy would have to be made again each frame anyway; with a light blur,
-   * which a half-size copy would soften; and with a blur that changes when
-   * pressed.
+   * another window than its page (a sheet or a menu over it), or over a still
+   * page such as the wallpaper (the frosted cards), which never moves under
+   * it. Null where the surface blurs the page itself: in the page's own window
+   * (the nav bar, the page header), where the page moves under the glass on
+   * every scroll and a copy would have to be made again each frame anyway;
+   * with a light blur, which a half-size copy would soften; and with a blur
+   * that changes when pressed.
    */
   private fun sharedCopy(target: LiquidGlassTargetView): SharedBackdrop? {
     val blur = rest[BLUR]
@@ -647,7 +649,7 @@ internal class GlassRenderer(private val view: LiquidGlassView) :
     val wanted =
       blur >= SHARED_MIN_BLUR_DP * density &&
         (pressedBlur.isNaN() || pressedBlur == blur) &&
-        target.rootView !== root
+        (target.rootView !== root || target.still)
     val current = shared
     if (current != null) {
       if (wanted && current.matches(root, target, saturation, blur)) return current

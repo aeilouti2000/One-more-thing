@@ -13,6 +13,7 @@ import {
 } from "@/features/settings/hooks/use-settings-chrome";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 export default function LanguageSettingsScreen() {
   const { t } = useI18n();
@@ -31,6 +32,7 @@ export default function LanguageSettingsScreen() {
 
       <SettingsSection>
         <View className="items-center overflow-hidden rounded-3xl bg-cove-paper px-5 py-8">
+          <WallpaperFrost radius={21} />
           <View
             className="items-center justify-center rounded-full"
             style={{

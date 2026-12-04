@@ -30,6 +30,7 @@ import { KEEP_MOTION } from "@/lib/motion";
 import { useAnySheetOpen } from "@/lib/sheet-presence";
 import { useTheme } from "@/providers/ThemeProvider";
 import type { TextInputHandle } from "@/lib/native-refs";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 type QuickAddBarProps = {
   value: string;
@@ -156,6 +157,7 @@ export function QuickAddBar({
           shakeStyle,
         ]}
       >
+        <WallpaperFrost radius={BAR_RADIUS} />
         <View
           pointerEvents="none"
           style={[

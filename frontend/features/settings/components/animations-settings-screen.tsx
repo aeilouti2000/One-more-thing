@@ -34,6 +34,7 @@ import {
 import { useI18n } from "@/providers/LanguageProvider";
 import { useAnimationsSetting } from "@/providers/MotionProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 /** The two choices, in the order shown. "On" is the app as it always was. */
 const OPTIONS = [
@@ -99,6 +100,7 @@ export default function AnimationsSettingsScreen() {
                   borderColor: selected ? colors.accentText : "transparent",
                 }}
               >
+                <WallpaperFrost radius={21} />
                 <SettingsCardIcon icon={option.icon} colors={colors} />
                 <SettingsCardCopy title={t(option.title)} body={t(option.body)} />
                 <View

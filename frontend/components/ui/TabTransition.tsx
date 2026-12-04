@@ -159,13 +159,13 @@ const DARK_PANE_OPACITY = 0.55;
  * through.
  */
 function TabsBackdrop() {
-  const { colors, glass, scheme } = useTheme();
+  const { colors, glass, scheme, wallpaper } = useTheme();
   const insets = useSafeAreaInsets();
   const liquid = useLiquidGlassOn();
   const wide = useWideLayout();
   if (wide) return null;
-  // The glass theme's page has no band, only its backdrop.
-  if (glass) return <GlassBackdrop />;
+  // The glass theme's page has no band, only its backdrop; so does a page over the wallpaper.
+  if (glass || wallpaper) return <GlassBackdrop />;
   const band =
     scheme !== "dark"
       ? colors.accent

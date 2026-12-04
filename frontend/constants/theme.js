@@ -383,6 +383,29 @@ function buildGlassColors(accentHex, frost = DEFAULT_GLASS_FROST) {
   };
 }
 
+/**
+ * The light and dark themes over the app wallpaper (see lib/wallpaper): the
+ * card layers turn see-through, so the frosted picture shows through them,
+ * and cards get the glass theme's light edge. The glass theme is already
+ * see-through and is left as it is.
+ */
+const WALLPAPER_SURFACES = {
+  dark: { paper: 0.4, mist: 0.55, soft: 0.45, line: 0.14, edge: 0.14 },
+  light: { paper: 0.55, mist: 0.7, soft: 0.6, line: 0.8, edge: 0.55 },
+};
+
+function withWallpaperSurfaces(palette, scheme) {
+  const alpha = WALLPAPER_SURFACES[scheme === "dark" ? "dark" : "light"];
+  return {
+    ...palette,
+    paper: withAlpha(palette.paper, alpha.paper),
+    mist: withAlpha(palette.mist, alpha.mist),
+    soft: withAlpha(palette.soft, alpha.soft),
+    line: scheme === "dark" ? withAlpha("#FFFFFF", alpha.line) : withAlpha(palette.line, alpha.line),
+    edge: withAlpha("#FFFFFF", alpha.edge),
+  };
+}
+
 /** How strongly the theme colour shows at the top of the page, before the limit below. */
 const GLASS_FADE_STRENGTH = 0.47;
 /** Brightest the fade may make the page, so white text on it stays readable. */
@@ -653,6 +676,7 @@ module.exports = {
   GLASS_FROST_LEVELS,
   getColors,
   getGlassColors,
+  withWallpaperSurfaces,
   glassBackdropStyle,
   getCssVars,
   GLASS_CARD_EDGE_WIDTH,

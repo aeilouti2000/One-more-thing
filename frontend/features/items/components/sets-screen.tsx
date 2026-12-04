@@ -45,6 +45,7 @@ import { readCachedLists } from "@/features/offline/saved";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 /** How long "Added" stays on a card's button. */
 const ADDED_MS = 1800;
@@ -261,7 +262,7 @@ const SetCard = memo(function SetCard({
   onAdd: (set: ItemSet) => void;
 }) {
   const { t, isRTL } = useI18n();
-  const { colors, glass, scheme } = useTheme();
+  const { colors, seeThrough, scheme } = useTheme();
   const motionOff = useMotionOff();
   const count = t("setItemsCount", { count: set.items.length });
   const meta = estimate ? `${count} · ${t("setAbout")} ${estimate}` : count;
@@ -292,9 +293,10 @@ const SetCard = memo(function SetCard({
           shadowOpacity: scheme === "dark" ? 0.28 : 0.08,
           shadowRadius: 10,
           shadowOffset: { width: 0, height: 4 },
-          ...cardLift(glass, 2),
+          ...cardLift(seeThrough, 2),
         }}
       >
+        <WallpaperFrost radius={21} />
         <Pressable
           onPress={() => onOpen(set)}
           accessibilityRole="button"

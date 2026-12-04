@@ -24,6 +24,7 @@ import { shareNeededText } from "@/features/items/utils/share-list";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
 import { useMotionOff } from "@/providers/MotionProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -146,6 +147,7 @@ function RecapBody() {
               entering={motionOff ? undefined : FadeInDown.duration(260)}
               className="rounded-3xl bg-cove-paper px-4 py-4"
             >
+              <WallpaperFrost radius={21} />
               <AppText className="text-sm text-cove-muted">{t("recapSpent")}</AppText>
               <AppText className="mt-1 text-3xl font-semibold text-cove-ink">
                 {formatMoney(recap.total, currency)}
@@ -162,6 +164,7 @@ function RecapBody() {
             entering={motionOff ? undefined : FadeInDown.duration(260).delay(costs ? 70 : 0)}
             className="rounded-3xl bg-cove-paper px-4 py-1"
           >
+            <WallpaperFrost radius={21} />
             {rows.map((row, index) => (
               <RecapRow key={row.id} first={index === 0} label={row.label}>
                 <AppText

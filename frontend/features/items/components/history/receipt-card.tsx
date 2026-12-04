@@ -10,6 +10,7 @@ import { formatMoney } from "@/features/items/utils/currency";
 import { unpricedCount } from "@/features/items/utils/history";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 /**
  * One shopping trip on the Invoices page, drawn as a receipt: the shop's icon,
@@ -28,7 +29,7 @@ export function ReceiptCard({
   onOpen: () => void;
 }) {
   const { t, locale, isRTL } = useI18n();
-  const { colors, glass, scheme } = useTheme();
+  const { colors, seeThrough, scheme } = useTheme();
   const when = formatTripWhen(trip.startedAt, locale);
   const list = listLabel(trip.listName ?? "", t("defaultList"));
   const unpriced = unpricedCount(trip);
@@ -47,9 +48,10 @@ export function ReceiptCard({
         shadowOpacity: scheme === "dark" ? 0.22 : 0.06,
         shadowRadius: 10,
         shadowOffset: { width: 0, height: 2 },
-        ...cardLift(glass, 1),
+        ...cardLift(seeThrough, 1),
       }}
     >
+      <WallpaperFrost radius={20} />
       <View className="flex-row items-center gap-2.5 px-3 pb-2.5 pt-3">
         <HomeIcon kind="shop" name={trip.name} size={38} />
         <View className="min-w-0 flex-1">

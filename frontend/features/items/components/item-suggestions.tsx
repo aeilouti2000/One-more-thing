@@ -6,6 +6,7 @@ import type { ItemSuggestion } from "@/features/items/utils/insights";
 import { rememberedPriceLabel } from "@/features/items/utils/price-label";
 import { useI18n } from "@/providers/LanguageProvider";
 import { useTheme } from "@/providers/ThemeProvider";
+import { WallpaperFrost } from "@/components/ui/Wallpaper";
 
 /**
  * Things bought before that match what's being typed in the add bar. One tap
@@ -35,6 +36,7 @@ export function ItemSuggestions({
       accessibilityRole="list"
       accessibilityLabel={t("suggestionsTitle")}
     >
+      <WallpaperFrost radius={21} />
       <AppText className="px-4 pb-1 pt-3 text-xs font-semibold text-cove-muted">
         {t("suggestionsTitle")}
       </AppText>
